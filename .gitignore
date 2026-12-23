@@ -70,6 +70,10 @@ web_modules/
 .env.*
 !.env.example
 
+# Schedule workbooks and CSVs containing member names/phones
+data/*.xlsx
+data/*.csv
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache
