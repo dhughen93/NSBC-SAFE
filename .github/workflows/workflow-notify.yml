@@ -1,9 +1,9 @@
-name: Daily Safety Schedule Notification
+name: Safety Schedule Notification
 
 on:
   schedule:
-    # 13:00 UTC = 7:00 AM CST / 8:00 AM CDT
-    - cron: '0 13 * * *'
+    # Runs at 8:00 AM Central Time on Sundays and Wednesdays
+    - cron: '0 8 * * 0,3'
   workflow_dispatch:
 
 permissions:
