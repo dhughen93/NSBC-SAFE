@@ -1,16 +1,16 @@
 import { readTodaySchedule } from './scheduleReader.js';
 import { sendAlerts } from './notifier.js';
 
-function formatMember(name, phone, tag = '') {
+function formatMember(name, tag = '') {
   const prefix = tag ? `[${tag}] ` : '';
-  return `- ${prefix}${name}${phone ? ` (${phone})` : ' (no phone)'}`;
+  return `- ${prefix}${name}`;
 }
 
 /**
- * Build a concise SMS summary message for today's safety team schedule.
+ * Build a concise SMS summary message for the next service date's safety team schedule.
  *
- * @param {ReturnType<typeof readTodaySchedule>} schedule - Parsed schedule for today.
- * @returns {string} Formatted SMS alert text.
+ * @param {Awaited<ReturnType<typeof readTodaySchedule>>} schedule - Parsed schedule for the target service date.
+ * @returns {string} Formatted alert text.
  */
 export function buildSummaryMessage(schedule) {
   const lines = [`NSBC Safety Team (${schedule.dateStr})`];
@@ -18,7 +18,7 @@ export function buildSummaryMessage(schedule) {
   if (schedule.parkingLot.length > 0) {
     lines.push('', 'Parking Lot:');
     for (const shift of schedule.parkingLot) {
-      lines.push(formatMember(shift.name, shift.phone, shift.time ?? ''));
+      lines.push(formatMember(shift.name, shift.time ?? ''));
     }
   } else {
     lines.push('', 'Parking Lot: None scheduled');
@@ -27,7 +27,7 @@ export function buildSummaryMessage(schedule) {
   if (schedule.lockUp.length > 0) {
     lines.push('', 'Lockup:');
     for (const member of schedule.lockUp) {
-      lines.push(formatMember(member.name, member.phone));
+      lines.push(formatMember(member.name));
     }
   } else {
     lines.push('', 'Lockup: None scheduled');
@@ -37,7 +37,7 @@ export function buildSummaryMessage(schedule) {
     if (schedule.platform.length > 0) {
       lines.push('', 'Platform:');
       for (const member of schedule.platform) {
-        lines.push(formatMember(member.name, member.phone));
+        lines.push(formatMember(member.name));
       }
     } else {
       lines.push('', 'Platform: None scheduled');

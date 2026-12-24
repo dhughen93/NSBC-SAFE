@@ -41,6 +41,47 @@ export function getDatePartsInTimeZone(date = new Date(), timeZone = 'America/Ch
   };
 }
 
+const WEEKDAY_TO_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+/**
+ * Resolve the next church service date (Sunday for Thu–Sun, Wednesday for Mon–Wed)
+ * in the target IANA timezone without UTC/DST drift.
+ *
+ * @param {Date} [date=new Date()] - Reference instant.
+ * @param {string} [timeZone='America/Chicago'] - IANA timezone identifier.
+ * @returns {{ dateStr: string, year: number, month: number, day: number, isSunday: boolean }}
+ */
+export function getNextServiceDateParts(date = new Date(), timeZone = 'America/Chicago') {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+  });
+
+  const parts = Object.fromEntries(
+    formatter.formatToParts(date).map((part) => [part.type, part.value]),
+  );
+
+  const dow = WEEKDAY_TO_INDEX[parts.weekday];
+  // Thu(4)-Sun(0) -> upcoming Sunday; Mon(1)-Wed(3) -> upcoming Wednesday
+  const offsetDays = dow === 0 ? 0 : dow <= 3 ? 3 - dow : 7 - dow;
+
+  const target = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + offsetDays));
+  const year = target.getUTCFullYear();
+  const month = target.getUTCMonth() + 1;
+  const day = target.getUTCDate();
+
+  return {
+    dateStr: `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    year,
+    month,
+    day,
+    isSunday: target.getUTCDay() === 0,
+  };
+}
+
 /**
  * Normalize an Excel/Sheets cell value (serial number or date string) to `YYYY-MM-DD`
  * without local/UTC timezone conversion.
@@ -353,7 +394,7 @@ export async function readTodaySchedule({
   timeZone = 'America/Chicago',
   source = (process.env.SCHEDULE_SOURCE || 'local').toLowerCase(),
 } = {}) {
-  const { dateStr, month, isSunday } = getDatePartsInTimeZone(date, timeZone);
+  const { dateStr, month, isSunday } = getNextServiceDateParts(date, timeZone);
 
   if (source === 'sheets') {
     const accessToken = await getGoogleAccessToken();

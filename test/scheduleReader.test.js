@@ -5,6 +5,7 @@ import path from 'node:path';
 import { before, describe, it } from 'node:test';
 import {
   getDatePartsInTimeZone,
+  getNextServiceDateParts,
   normalizeExcelDate,
   readTodaySchedule,
 } from '../src/scheduleReader.js';
@@ -32,6 +33,26 @@ describe('scheduleReader (offline local mode)', () => {
     assert.equal(normalizeExcelDate(46390), '2027-01-03');
     assert.equal(normalizeExcelDate('1/3/2027'), '2027-01-03');
     assert.equal(normalizeExcelDate('not-a-date'), null);
+  });
+
+  it('resolves Thu-Sun to upcoming Sunday and Mon-Wed to upcoming Wednesday', () => {
+    // Thu 2026-12-31 -> Sun 2027-01-03 (crosses year boundary)
+    const thu = getNextServiceDateParts(new Date('2026-12-31T15:00:00Z'), 'America/Chicago');
+    assert.deepEqual(thu, { dateStr: '2027-01-03', year: 2027, month: 1, day: 3, isSunday: true });
+
+    // Sun 2027-01-03 -> same day
+    const sun = getNextServiceDateParts(new Date('2027-01-03T15:00:00Z'), 'America/Chicago');
+    assert.equal(sun.dateStr, '2027-01-03');
+    assert.equal(sun.isSunday, true);
+
+    // Mon 2027-01-04 -> Wed 2027-01-06
+    const mon = getNextServiceDateParts(new Date('2027-01-04T15:00:00Z'), 'America/Chicago');
+    assert.deepEqual(mon, { dateStr: '2027-01-06', year: 2027, month: 1, day: 6, isSunday: false });
+
+    // Wed 2027-01-06 -> same day
+    const wed = getNextServiceDateParts(new Date('2027-01-06T15:00:00Z'), 'America/Chicago');
+    assert.equal(wed.dateStr, '2027-01-06');
+    assert.equal(wed.isSunday, false);
   });
 
   it('reads Sunday schedules including Platform and missing phones', async () => {
