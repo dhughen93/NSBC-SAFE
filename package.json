@@ -1,7 +1,7 @@
 {
   "name": "safe-notifier",
   "version": "1.0.0",
-  "description": "Daily SMS alerts for church safety team schedules",
+  "description": "Alerts for church safety team schedules",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
