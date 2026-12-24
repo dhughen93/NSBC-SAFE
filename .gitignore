@@ -70,7 +70,6 @@ web_modules/
 
 # dotenv environment variable files
 .env
-.env.*
 
 # Schedule workbooks and CSVs containing member names/phones
 data/*.xlsx
