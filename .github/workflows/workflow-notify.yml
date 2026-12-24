@@ -1,0 +1,38 @@
+name: Daily Safety Schedule Notification
+
+on:
+  schedule:
+    # 13:00 UTC = 7:00 AM CST / 8:00 AM CDT
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --omit=dev
+
+      - name: Run safe-notifier
+        env:
+          APP_ENV: production
+          DRY_RUN: 'false'
+          SCHEDULE_SOURCE: sheets
+          TIMEZONE: America/Chicago
+          GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
+          SHEET_ID_LOCK_UP: ${{ secrets.SHEET_ID_LOCK_UP }}
+          SHEET_ID_PARKING_LOT: ${{ secrets.SHEET_ID_PARKING_LOT }}
+          SHEET_ID_PLATFORM: ${{ secrets.SHEET_ID_PLATFORM }}
+          GROUPME_BOT_ID: ${{ secrets.GROUPME_BOT_ID }}
+        run: npm start

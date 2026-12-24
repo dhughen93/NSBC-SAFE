@@ -1,3 +1,6 @@
+# Service account JSON key file (NOT TO BE COMMITTED!)
+nsbc-safe-1aac51d6c50e.json
+
 # Logs
 logs
 *.log
@@ -68,7 +71,6 @@ web_modules/
 # dotenv environment variable files
 .env
 .env.*
-!.env.example
 
 # Schedule workbooks and CSVs containing member names/phones
 data/*.xlsx

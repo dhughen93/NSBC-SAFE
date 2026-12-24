@@ -56,7 +56,7 @@ export async function run() {
   const timeZone = process.env.TIMEZONE || 'America/Chicago';
   const dataDir = process.env.DATA_DIR || './data';
 
-  const schedule = readTodaySchedule({ dataDir, timeZone });
+  const schedule = await readTodaySchedule({ dataDir, timeZone });
   const message = buildSummaryMessage(schedule);
 
   const envRecipients = (process.env.ALERT_RECIPIENTS || '')

@@ -1,11 +1,17 @@
 const GROUPME_BOT_POST_URL = 'https://api.groupme.com/v3/bots/post';
 
 async function postToGroupMe(message) {
+  const appEnv = (process.env.APP_ENV || process.env.NODE_ENV || 'development').toLowerCase();
+  const isProduction = appEnv === 'production';
   const botId = process.env.GROUPME_BOT_ID?.trim();
-  const isDryRun = process.env.DRY_RUN !== 'false' || !botId;
+  const isDryRun = process.env.DRY_RUN !== 'false' || !isProduction || !botId;
 
   if (isDryRun) {
-    const reason = process.env.DRY_RUN !== 'false' ? 'DRY_RUN' : 'missing GROUPME_BOT_ID';
+    const reason = process.env.DRY_RUN !== 'false'
+      ? 'DRY_RUN=true'
+      : !isProduction
+        ? `APP_ENV=${appEnv}`
+        : 'missing GROUPME_BOT_ID';
     console.log(`[DRY-RUN GroupMe (${reason})]\n${message}\n---`);
     return 'dry-run';
   }
