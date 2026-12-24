@@ -76,7 +76,7 @@ Then run:
 npm start
 ```
 
-*(For automated daily runs, `.github/workflows/daily-notify.yml` runs this same production command every morning via GitHub Actions using Repository Secrets.)*
+*(For automated runs, `.github/workflows/workflow-notify.yml` runs this same production command via GitHub Actions using Repository Secrets.)*
 
 ---
 
