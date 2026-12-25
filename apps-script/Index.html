@@ -190,7 +190,7 @@
       } else if (activeTab === 'platform') {
         roleLabel = 'Platform';
       } else {
-        const year = 2027;
+        const year = item.year || new Date().getFullYear();
         startIso = year + '-' + String(item.month).padStart(2, '0') + '-01';
         roleLabel = 'Lockup (' + MONTH_NAMES[item.month - 1] + ' Rotation)';
       }
@@ -298,7 +298,15 @@
           e.preventDefault();
           card.classList.remove('drag-over');
           const raw = e.dataTransfer.getData('text/plain');
-          const member = raw ? JSON.parse(raw) : selectedMember;
+          let member = selectedMember;
+          if (raw) {
+            try {
+              member = JSON.parse(raw);
+            } catch (err) {
+              setStatus('Could not read the dragged member.', 'err');
+              return;
+            }
+          }
           if (member) assignMember(item, member);
         });
 

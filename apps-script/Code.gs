@@ -91,10 +91,12 @@ function getScheduleData() {
   const parkingRows = parkingSheet.getRange(1, 1, parkingSheet.getLastRow(), 4).getValues();
   const parkingLot = [];
   const parkingRosterMap = {};
+  let scheduleYear = null;
 
   for (let i = 2; i < parkingRows.length; i += 1) {
     const dateStr = normalizeDateCell_(parkingRows[i][0]);
     if (!dateStr) continue;
+    if (scheduleYear === null) scheduleYear = Number(dateStr.slice(0, 4));
     const rawTime = parkingRows[i][1] != null ? String(parkingRows[i][1]).trim().toUpperCase() : '';
     const time = rawTime === 'M' || rawTime === 'E' ? rawTime : '';
     const name = parkingRows[i][2] != null ? String(parkingRows[i][2]).trim() : '';
@@ -128,11 +130,12 @@ function getScheduleData() {
     if (currentMonth === null) continue;
 
     const name = lockUpRows[i][1] != null ? String(lockUpRows[i][1]).trim() : '';
-    if (!name && lockUpRows[i][0] === '') continue;
+    if (!name) continue;
 
     lockUp.push({
       row: i + 1,
       month: currentMonth,
+      year: scheduleYear,
       name: name,
       phone: lockUpRef.phoneMap[normalizeNameKey_(name)] || '',
     });
@@ -146,6 +149,7 @@ function getScheduleData() {
   for (let i = 3; i < platformRows.length; i += 1) {
     const dateStr = normalizeDateCell_(platformRows[i][0]);
     if (!dateStr) continue;
+    if (scheduleYear === null) scheduleYear = Number(dateStr.slice(0, 4));
     const name = platformRows[i][1] != null ? String(platformRows[i][1]).trim() : '';
     platform.push({
       row: i + 1,
@@ -153,6 +157,12 @@ function getScheduleData() {
       name: name,
       phone: platformRef.phoneMap[normalizeNameKey_(name)] || '',
     });
+  }
+
+  if (scheduleYear !== null) {
+    for (let i = 0; i < lockUp.length; i += 1) {
+      lockUp[i].year = scheduleYear;
+    }
   }
 
   return {
@@ -188,7 +198,8 @@ function saveAssignment(change) {
   const sheet = getSheet_(change.sheetType);
 
   if (change.sheetType === 'parkingLot') {
-    if (rowNum < 3 || !normalizeDateCell_(sheet.getRange(rowNum, 1).getValue())) {
+    if (!Number.isInteger(rowNum) || rowNum < 3 || rowNum > sheet.getLastRow() ||
+        !normalizeDateCell_(sheet.getRange(rowNum, 1).getValue())) {
       throw new Error('Row ' + rowNum + ' is not an editable Parking Lot shift.');
     }
     sheet.getRange(rowNum, 3).setValue(name);
@@ -199,15 +210,41 @@ function saveAssignment(change) {
   }
 
   if (change.sheetType === 'lockUp') {
-    if (rowNum < 1 || rowNum > 24) {
-      throw new Error('Row ' + rowNum + ' is outside the Lockup monthly range (1-24).');
+    if (!Number.isInteger(rowNum) || rowNum < 1 || rowNum > sheet.getLastRow()) {
+      throw new Error('Row ' + rowNum + ' is outside the Lockup sheet.');
+    }
+
+    let lastLockUpRow = sheet.getLastRow();
+    for (let i = 1; i <= sheet.getLastRow(); i += 1) {
+      const sectionMarker = normalizeNameKey_(sheet.getRange(i, 4).getValue());
+      if (sectionMarker === 'notes' || sectionMarker === 'notes:') {
+        lastLockUpRow = i - 1;
+        break;
+      }
+    }
+    if (rowNum > lastLockUpRow) {
+      throw new Error('Row ' + rowNum + ' is outside the Lockup assignment range.');
+    }
+
+    let lockUpMonth = null;
+    for (let monthRow = rowNum; monthRow >= 1; monthRow -= 1) {
+      const parsedMonth = parseMonthIndex_(sheet.getRange(monthRow, 1).getValue());
+      if (parsedMonth !== null) {
+        lockUpMonth = parsedMonth;
+        break;
+      }
+    }
+
+    if (lockUpMonth === null) {
+      throw new Error('Row ' + rowNum + ' is not an editable Lockup assignment.');
     }
     sheet.getRange(rowNum, 2).setValue(name);
     return { ok: true, row: rowNum, name: name };
   }
 
   if (change.sheetType === 'platform') {
-    if (rowNum < 4 || !normalizeDateCell_(sheet.getRange(rowNum, 1).getValue())) {
+    if (!Number.isInteger(rowNum) || rowNum < 4 || rowNum > sheet.getLastRow() ||
+        !normalizeDateCell_(sheet.getRange(rowNum, 1).getValue())) {
       throw new Error('Row ' + rowNum + ' is not an editable Platform shift.');
     }
     sheet.getRange(rowNum, 2).setValue(name);
