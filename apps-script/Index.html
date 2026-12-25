@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --ok-bg: #dafbe1;
+      --ok-text: #116329;
+      --err-bg: #ffebe9;
+      --err-text: #82071e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 { font-size: 18px; margin: 0; }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .tab.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    #status {
+      margin: 12px 20px 0;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      display: none;
+    }
+    #status.ok { display: block; background: var(--ok-bg); color: var(--ok-text); }
+    #status.err { display: block; background: var(--err-bg); color: var(--err-text); }
+    #status.info { display: block; background: var(--accent-soft); color: var(--accent); }
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 16px;
+      padding: 16px 20px 32px;
+      align-items: start;
+    }
+    @media (max-width: 720px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .panel h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .roster { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--bg);
+      font-size: 13px;
+      cursor: grab;
+      user-select: none;
+    }
+    .chip.selected {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .shifts { display: grid; gap: 10px; }
+    .shift-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .shift-card.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .shift-meta { display: flex; align-items: center; gap: 8px; min-width: 170px; }
+    .badge {
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .assignee {
+      font-weight: 600;
+      padding: 4px 10px;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      min-width: 160px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .cal-link {
+      font-size: 13px;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .cal-link:hover { text-decoration: underline; }
+    .hint { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NSBC Safety Schedule Editor</h1>
+    <div class="tabs">
+      <button class="tab active" data-tab="parkingLot">Parking Lot</button>
+      <button class="tab" data-tab="lockUp">Lockup</button>
+      <button class="tab" data-tab="platform">Platform</button>
+    </div>
+  </header>
+
+  <div id="status"></div>
+
+  <main class="layout">
+    <section class="panel">
+      <h2>Roster</h2>
+      <p class="hint">Drag a member onto a shift, or tap a member then tap a shift.</p>
+      <div id="roster" class="roster"></div>
+    </section>
+
+    <section class="panel">
+      <h2 id="shifts-title">Parking Lot Shifts</h2>
+      <div id="shifts" class="shifts"></div>
+    </section>
+  </main>
+
+  <script>
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const TAB_LABELS = { parkingLot: 'Parking Lot Shifts', lockUp: 'Lockup Monthly Rotation', platform: 'Platform (Sundays)' };
+
+    let state = { parkingLot: [], lockUp: [], platform: [], rosters: { parkingLot: [], lockUp: [], platform: [] } };
+    let activeTab = 'parkingLot';
+    let selectedMember = null;
+
+    function setStatus(msg, type) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = type || 'info';
+    }
+
+    function nextDayIso(isoDate) {
+      const parts = isoDate.split('-').map(Number);
+      const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+      return d.toISOString().slice(0, 10);
+    }
+
+    function buildCalendarUrl(item) {
+      let startIso = item.date;
+      let roleLabel = '';
+
+      if (activeTab === 'parkingLot') {
+        const timeLabel = item.time === 'M' ? 'Morning' : item.time === 'E' ? 'Evening' : 'Wednesday';
+        roleLabel = 'Parking Lot (' + timeLabel + ')';
+      } else if (activeTab === 'platform') {
+        roleLabel = 'Platform';
+      } else {
+        const year = 2027;
+        startIso = year + '-' + String(item.month).padStart(2, '0') + '-01';
+        roleLabel = 'Lockup (' + MONTH_NAMES[item.month - 1] + ' Rotation)';
+      }
+
+      const startCompact = startIso.replace(/-/g, '');
+      const endCompact = nextDayIso(startIso).replace(/-/g, '');
+      const title = 'NSBC Safety: ' + roleLabel + (item.name ? ' - ' + item.name : '');
+      const details = 'Role: ' + roleLabel + '\nAssigned: ' + (item.name || 'Unassigned');
+
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: title,
+        dates: startCompact + '/' + endCompact,
+        details: details,
+      });
+      return 'https://calendar.google.com/calendar/render?' + params.toString();
+    }
+
+    function renderRoster() {
+      const container = document.getElementById('roster');
+      container.innerHTML = '';
+      const members = state.rosters[activeTab] || [];
+
+      members.forEach(function (member) {
+        const chip = document.createElement('div');
+        chip.className = 'chip' + (selectedMember && selectedMember.name === member.name ? ' selected' : '');
+        chip.textContent = member.name;
+        chip.draggable = true;
+
+        chip.addEventListener('dragstart', function (e) {
+          selectedMember = member;
+          e.dataTransfer.setData('text/plain', JSON.stringify(member));
+        });
+
+        chip.addEventListener('click', function () {
+          selectedMember = selectedMember && selectedMember.name === member.name ? null : member;
+          renderRoster();
+        });
+
+        container.appendChild(chip);
+      });
+    }
+
+    function assignMember(item, member) {
+      setStatus('Saving ' + member.name + '...', 'info');
+      google.script.run
+        .withSuccessHandler(function () {
+          item.name = member.name;
+          if (activeTab === 'parkingLot') item.phone = member.phone || '';
+          selectedMember = null;
+          setStatus('Saved: ' + member.name, 'ok');
+          render();
+        })
+        .withFailureHandler(function (err) {
+          setStatus('Save failed: ' + (err && err.message ? err.message : err), 'err');
+        })
+        .saveAssignment({
+          sheetType: activeTab,
+          row: item.row,
+          name: member.name,
+          phone: activeTab === 'parkingLot' ? (member.phone || '') : undefined,
+        });
+    }
+
+    function renderShifts() {
+      document.getElementById('shifts-title').textContent = TAB_LABELS[activeTab];
+      const container = document.getElementById('shifts');
+      container.innerHTML = '';
+      const items = state[activeTab] || [];
+
+      items.forEach(function (item) {
+        const card = document.createElement('div');
+        card.className = 'shift-card';
+
+        const meta = document.createElement('div');
+        meta.className = 'shift-meta';
+        const label = document.createElement('strong');
+        label.textContent = activeTab === 'lockUp' ? MONTH_NAMES[item.month - 1] : item.date;
+        meta.appendChild(label);
+
+        if (activeTab === 'parkingLot') {
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = item.time || 'Wed';
+          meta.appendChild(badge);
+        }
+
+        const assignee = document.createElement('div');
+        assignee.className = 'assignee';
+        assignee.textContent = item.name || 'Unassigned';
+        assignee.title = 'Drop member here or tap after selecting a member';
+
+        assignee.addEventListener('click', function () {
+          if (selectedMember) assignMember(item, selectedMember);
+        });
+
+        card.addEventListener('dragover', function (e) {
+          e.preventDefault();
+          card.classList.add('drag-over');
+        });
+        card.addEventListener('dragleave', function () {
+          card.classList.remove('drag-over');
+        });
+        card.addEventListener('drop', function (e) {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          const raw = e.dataTransfer.getData('text/plain');
+          const member = raw ? JSON.parse(raw) : selectedMember;
+          if (member) assignMember(item, member);
+        });
+
+        const calLink = document.createElement('a');
+        calLink.className = 'cal-link';
+        calLink.href = buildCalendarUrl(item);
+        calLink.target = '_blank';
+        calLink.rel = 'noopener noreferrer';
+        calLink.textContent = '+ Add to Calendar';
+
+        card.appendChild(meta);
+        card.appendChild(assignee);
+        card.appendChild(calLink);
+        container.appendChild(card);
+      });
+    }
+
+    function render() {
+      renderRoster();
+      renderShifts();
+    }
+
+    document.querySelectorAll('.tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('.tab').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        activeTab = btn.dataset.tab;
+        selectedMember = null;
+        render();
+      });
+    });
+
+    setStatus('Loading schedules from Google Sheets...', 'info');
+    google.script.run
+      .withSuccessHandler(function (data) {
+        state = data;
+        document.getElementById('status').className = '';
+        render();
+      })
+      .withFailureHandler(function (err) {
+        setStatus('Failed to load schedules: ' + (err && err.message ? err.message : err), 'err');
+      })
+      .getScheduleData();
+  </script>
+</body>
+</html>
