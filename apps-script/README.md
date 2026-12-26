@@ -1,30 +1,46 @@
-# NSBC Safety Schedule Editor (Google Apps Script)
+# NSBC Safety Team Site & Schedule Editor (Google Apps Script)
 
-A serverless drag-and-drop schedule editor hosted on Google Apps Script. Editors sign in with their own Google account and use their own Google Sheets permissions—keeping the GroupMe notifier's read-only service account separate.
+A serverless team site and drag-and-drop schedule editor hosted on Google Apps Script. The Web App runs under the deployer's Google account (`executeAs: "USER_DEPLOYING"`), so team members do **not** need Editor (or Viewer) permissions on the Google Sheets—only the deployer account needs Sheet access, and users sign in via **Sign in with Google** (Google Identity Services) for verified identity.
 
 ## Setup & Deployment
 
-1. **Create the Apps Script project**
-   - Go to [script.google.com](https://script.google.com) and click **New project**.
-   - Name it `NSBC Safety Schedule Editor`.
+1. **Create the App-Data Spreadsheet**
+   - Create a new Google Sheet (e.g., *NSBC Safety App Data*) and copy its Spreadsheet ID from the URL.
+   - Make sure the **deployer's Google account** has **Editor** access to this Sheet and to the three schedule Sheets (team members do not need Sheet permissions).
+   - On first load, the app automatically creates four tabs: `OpenShifts`, `Announcements`, `Roles`, and `Members`.
+   - In the `Members` tab, add rows mapping each member's Google `email` (Col A) to their `name` (Col B) so **My Shifts** can match their assignments.
 
-2. **Add the files**
+2. **Create a Google Sign-In OAuth Client ID**
+   - In [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application**.
+   - Under **Authorized JavaScript origins**, add `https://script.google.com` (and if your browser console shows a `https://n-...-script.googleusercontent.com` sandbox origin when rendering the Sign-In button, add that origin as well).
+   - Copy the **Client ID** (looks like `...apps.googleusercontent.com`).
+
+3. **Open the Apps Script Project**
+   - Go to [script.google.com](https://script.google.com) and open your existing project (or click **New project** if setting up from scratch).
+
+4. **Add the Files**
    - Replace the contents of `Code.gs` with [Code.gs](./Code.gs).
    - Click **+** next to Files → **HTML**, name it `Index`, and paste [Index.html](./Index.html).
    - In **Project Settings**, check **Show "appsscript.json" manifest file in editor**, then open `appsscript.json` and paste [appsscript.json](./appsscript.json).
 
-3. **Set Spreadsheet IDs (Script Properties)**
+5. **Set Script Properties**
    - Open **Project Settings → Script Properties → Add script property** and add:
-     - `SHEET_ID_PARKING_LOT` — ID from your *2027 Parking Lot Assignments* Google Sheet URL
-     - `SHEET_ID_LOCK_UP` — ID from your *2027 Lock Up Rotation* Google Sheet URL
-     - `SHEET_ID_PLATFORM` — ID from your *2027 Platform Assignments* Google Sheet URL
+     - `SHEET_ID_PARKING_LOT` — ID from *2027 Parking Lot Assignments*
+     - `SHEET_ID_LOCK_UP` — ID from *2027 Lock Up Rotation*
+     - `SHEET_ID_PLATFORM` — ID from *2027 Platform Assignments*
+     - `SHEET_ID_APP_DATA` — ID from your *NSBC Safety App Data* Sheet
+     - `ADMIN_EMAILS` — comma-separated list of admin email addresses (for announcements, role descriptions, and drag-and-drop schedule editing)
+     - `GOOGLE_CLIENT_ID` — your OAuth 2.0 Web Client ID from step 2
 
-4. **Deploy as a Web App**
-   - Click **Deploy → New deployment → Select type: Web app**.
-   - **Execute as:** `User accessing the web app`
-   - **Who has access:** `Anyone with Google account` (or your Google Workspace domain)
-   - Click **Deploy** and copy the Web App URL for your schedulers.
+6. **Update Existing Web App Deployment**
+   - Click **Deploy → Manage deployments**.
+   - Select your existing Web App deployment and click **Edit** (pencil icon).
+   - Under **Version**, choose **New version** (with **Execute as:** `Me` and **Who has access:** `Anyone with Google account` or your Google Workspace domain).
+   - Click **Deploy** so the existing Web App URL stays unchanged for your team.
+   - *(If deploying for the first time, use **Deploy → New deployment → Web app** with those same settings.)*
 
-## Permissions & Calendar Links
-- **Editing:** Only users who have **Editor** access on the three Google Sheets can save changes. Users with Viewer-only access will see an error if they try to save.
-- **Calendar links:** Each shift card includes a **+ Add to Calendar** link that opens a prefilled all-day Google Calendar event in the user's own browser—no Calendar OAuth or phone verification required.
+## Validation Checklist
+- **Identity & Admin Guard:** Sign in as a non-admin and verify announcement/role edit controls are hidden (and server calls reject non-admins).
+- **Single-Shift Release & Claim:** In **My Shifts**, click **Release Shift** on one shift and verify only that shift appears in **Open Shifts**; claim it with another account and verify both `OpenShifts` and the target schedule Sheet update atomically.
+- **Calendar Links:** Click **+ Add to Calendar** on a shift card and verify a prefilled all-day Google Calendar event opens.
+- **Keyboard & Screen Reader Navigation:** Tab through navigation buttons, status banner (`role="status"`), and roster filter input to confirm visible focus outlines.
