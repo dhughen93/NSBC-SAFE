@@ -107,3 +107,8 @@ Platform:
 - **Lockup:** The two members assigned to lock up the building for that month.
 - **Platform:** Shown **only on Sundays** (omitted on Wednesdays). If no one is listed for that Sunday, it displays `Platform: None scheduled` so missing entries are easy to spot.
 - **Dry-run prefix (`[DRY-RUN GroupMe (...)]`):** Indicates the message was **only printed to your screen** and was **not** sent to GroupMe.
+
+---
+
+## Editing Schedules (Google Apps Script Web App)
+To update schedules via a drag-and-drop web UI without running a server, see [apps-script/README.md](apps-script/README.md).
