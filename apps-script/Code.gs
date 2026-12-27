@@ -5,6 +5,7 @@ const PROP_KEYS = {
   parkingLot: 'SHEET_ID_PARKING_LOT',
   lockUp: 'SHEET_ID_LOCK_UP',
   platform: 'SHEET_ID_PLATFORM',
+  teamRoster: 'SHEET_ID_TEAM_ROSTER',
   appData: 'SHEET_ID_APP_DATA',
   adminEmails: 'ADMIN_EMAILS',
   googleClientId: 'GOOGLE_CLIENT_ID',
@@ -330,6 +331,16 @@ function getAppContext(idToken) {
     }
   }
 
+  if (!memberName && email) {
+    const master = readMasterRosterInternal_();
+    if (master.configured) {
+      const rosterMatch = master.members.find(function (m) {
+        return m.email && m.email === email;
+      });
+      if (rosterMatch) memberName = rosterMatch.name;
+    }
+  }
+
   return {
     email: email,
     isAdmin: isAdmin,
@@ -343,7 +354,89 @@ function buildShiftId_(sheetType, row, dateOrMonth, time) {
   return [sheetType, row, dateOrMonth, time || ''].join('|');
 }
 
+function detectRosterColumns_(headerRow) {
+  const cols = { status: -1, name: -1, armed: -1, phone: -1, email: -1, roles: -1 };
+  (headerRow || []).forEach(function (cell, idx) {
+    const key = normalizeNameKey_(cell);
+    if (key === 'status') cols.status = idx;
+    else if (key === 'name' || key === 'member' || key === 'full name') cols.name = idx;
+    else if (key === 'armed') cols.armed = idx;
+    else if (key === 'phone' || key === 'phone number') cols.phone = idx;
+    else if (key === 'email' || key === 'e-mail') cols.email = idx;
+    else if (key === 'roles' || key === 'role') cols.roles = idx;
+  });
+  return cols;
+}
+
+function findRosterHeaderRow_(rows) {
+  for (let r = 0; r < Math.min(rows.length, 3); r += 1) {
+    const cols = detectRosterColumns_(rows[r]);
+    if (cols.name !== -1) {
+      return { headerIdx: r, cols: cols };
+    }
+  }
+  return { headerIdx: 0, cols: { status: 0, name: 1, armed: 2, phone: 3, email: 4, roles: -1 } };
+}
+
+function readMasterRosterInternal_() {
+  const id = PropertiesService.getScriptProperties().getProperty(PROP_KEYS.teamRoster);
+  if (!id || !id.trim()) {
+    return { configured: false, members: [], phoneMap: {} };
+  }
+
+  const ss = SpreadsheetApp.openById(id.trim());
+  const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+  const lastRow = sheet.getLastRow();
+  const lastCol = Math.max(sheet.getLastColumn(), 5);
+  if (lastRow < 1) {
+    return { configured: true, members: [], phoneMap: {}, sheet: sheet, cols: { status: 0, name: 1, armed: 2, phone: 3, email: 4, roles: -1 } };
+  }
+
+  const rows = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  const found = findRosterHeaderRow_(rows);
+  const cols = found.cols;
+  const members = [];
+  const phoneMap = {};
+
+  for (let i = found.headerIdx + 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    const name = cols.name >= 0 && row[cols.name] != null ? String(row[cols.name]).trim() : '';
+    if (!name) continue;
+
+    const status = cols.status >= 0 && row[cols.status] != null ? String(row[cols.status]).trim() : '';
+    const armed = cols.armed >= 0 && row[cols.armed] != null ? String(row[cols.armed]).trim() : '';
+    const email = cols.email >= 0 && row[cols.email] != null ? String(row[cols.email]).trim().toLowerCase() : '';
+    const rawRoles = cols.roles >= 0 && row[cols.roles] != null ? String(row[cols.roles]) : '';
+    const roles = rawRoles
+      .split(',')
+      .map(function (r) { return r.trim(); })
+      .filter(Boolean);
+    const phone = cols.phone >= 0 && row[cols.phone] != null ? String(row[cols.phone]).trim() : '';
+
+    if (phone) {
+      phoneMap[canonicalPersonKey_(name)] = phone;
+    }
+
+    members.push({
+      row: i + 1,
+      status: status,
+      name: name,
+      armed: armed,
+      email: email,
+      roles: roles,
+    });
+  }
+
+  members.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return { configured: true, members: members, phoneMap: phoneMap, sheet: sheet, cols: cols };
+}
+
 function buildTeamRoster_(schedules, membersRows) {
+  const master = readMasterRosterInternal_();
+  if (master.configured) {
+    return { configured: true, members: master.members };
+  }
+
   const emailByPerson = {};
   (membersRows || []).forEach(function (m) {
     if (m.name && m.email) {
@@ -358,14 +451,11 @@ function buildTeamRoster_(schedules, membersRows) {
       const key = canonicalPersonKey_(item.name);
       if (!byPerson[key]) {
         byPerson[key] = {
+          row: null,
           name: item.name,
-          phone: item.phone || '',
           email: emailByPerson[key] || '',
           roles: [],
         };
-      }
-      if (!byPerson[key].phone && item.phone) {
-        byPerson[key].phone = item.phone;
       }
       if (byPerson[key].roles.indexOf(roleLabel) === -1) {
         byPerson[key].roles.push(roleLabel);
@@ -377,9 +467,12 @@ function buildTeamRoster_(schedules, membersRows) {
   addEntries(schedules.rosters.platform, 'Platform');
   addEntries(schedules.rosters.parkingLot, 'Parking Lot');
 
-  return Object.keys(byPerson)
-    .map(function (k) { return byPerson[k]; })
-    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return {
+    configured: false,
+    members: Object.keys(byPerson)
+      .map(function (k) { return byPerson[k]; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); }),
+  };
 }
 
 function getDefaultRoles_() {
@@ -413,7 +506,7 @@ function getTeamHomeData(idToken) {
   const storedRoles = ctx.appDataReady ? readTabObjects_('Roles') : [];
   const roles = storedRoles.length ? storedRoles : getDefaultRoles_();
   const membersRows = ctx.appDataReady ? readTabObjects_('Members') : [];
-  const teamRoster = buildTeamRoster_(schedules, membersRows);
+  const rosterData = buildTeamRoster_(schedules, membersRows);
 
   const openIds = {};
   openShifts.forEach(function (s) { openIds[s.shiftId] = true; });
@@ -487,8 +580,82 @@ function getTeamHomeData(idToken) {
     myShifts: myShifts,
     announcements: announcements,
     roles: roles,
-    teamRoster: teamRoster,
+    teamRoster: rosterData.members,
+    masterRosterConfigured: rosterData.configured,
   }));
+}
+
+/**
+ * Add or update a member in the Master Team Roster Sheet (admin only).
+ *
+ * @param {{ row?: number | null, status?: string, name: string, armed?: string, email?: string }} input
+ * @param {string} [idToken]
+ */
+function saveRosterMember(input, idToken) {
+  requireAdmin_(idToken);
+  const name = String((input && input.name) || '').trim();
+  if (!name) {
+    throw new Error('Member name is required.');
+  }
+  const status = String((input && input.status) || '').trim();
+  const armed = String((input && input.armed) || '').trim();
+  const email = String((input && input.email) || '').trim().toLowerCase();
+
+  return withScriptLock_(function () {
+    const master = readMasterRosterInternal_();
+    if (!master.configured) {
+      throw new Error('Master Roster spreadsheet (SHEET_ID_TEAM_ROSTER) is not configured.');
+    }
+    const sheet = master.sheet;
+    const cols = master.cols;
+
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, 5).setValues([['Status', 'Name', 'Armed', 'Phone', 'Email']]);
+    }
+
+    const rowNum = input && input.row ? Number(input.row) : null;
+    if (rowNum && rowNum >= 2 && rowNum <= sheet.getLastRow()) {
+      if (cols.status >= 0) sheet.getRange(rowNum, cols.status + 1).setValue(status);
+      if (cols.name >= 0) sheet.getRange(rowNum, cols.name + 1).setValue(name);
+      if (input.armed !== undefined && cols.armed >= 0) sheet.getRange(rowNum, cols.armed + 1).setValue(armed);
+      if (cols.email >= 0) sheet.getRange(rowNum, cols.email + 1).setValue(email);
+      return { ok: true, row: rowNum };
+    }
+
+    const width = Math.max(sheet.getLastColumn(), 5);
+    const newRow = new Array(width).fill('');
+    if (cols.status >= 0) newRow[cols.status] = status;
+    if (cols.name >= 0) newRow[cols.name] = name;
+    if (cols.armed >= 0) newRow[cols.armed] = armed;
+    if (cols.email >= 0) newRow[cols.email] = email;
+    sheet.appendRow(newRow);
+    return { ok: true, row: sheet.getLastRow() };
+  });
+}
+
+/**
+ * Remove a member row from the Master Team Roster Sheet (admin only).
+ *
+ * @param {number} rowNum
+ * @param {string} [idToken]
+ */
+function deleteRosterMember(rowNum, idToken) {
+  requireAdmin_(idToken);
+  const row = Number(rowNum);
+  if (!Number.isInteger(row) || row < 2) {
+    throw new Error('Invalid roster row.');
+  }
+  return withScriptLock_(function () {
+    const master = readMasterRosterInternal_();
+    if (!master.configured) {
+      throw new Error('Master Roster spreadsheet (SHEET_ID_TEAM_ROSTER) is not configured.');
+    }
+    if (row > master.sheet.getLastRow()) {
+      throw new Error('Roster row not found.');
+    }
+    master.sheet.deleteRow(row);
+    return { ok: true };
+  });
 }
 
 /**
@@ -764,7 +931,6 @@ function getScheduleData() {
       date: dateStr,
       time: time,
       name: name,
-      phone: phone,
     });
   }
 
@@ -787,7 +953,6 @@ function getScheduleData() {
       month: currentMonth,
       year: scheduleYear,
       name: name,
-      phone: lockUpRef.phoneMap[normalizeNameKey_(name)] || '',
     });
   }
 
@@ -807,7 +972,6 @@ function getScheduleData() {
       row: i + 1,
       date: dateStr,
       name: name,
-      phone: platformRef.phoneMap[normalizeNameKey_(name)] || '',
     });
   }
 
@@ -817,16 +981,31 @@ function getScheduleData() {
     }
   }
 
+  const master = readMasterRosterInternal_();
+  function filterMasterRoster_(roleLabel, fallbackList) {
+    if (!master.configured) {
+      return fallbackList.map(function (r) { return { name: r.name }; });
+    }
+    return master.members
+      .filter(function (m) {
+        if (!m.roles || m.roles.length === 0) return true;
+        return m.roles.some(function (r) {
+          return r.toLowerCase().indexOf(roleLabel.toLowerCase()) !== -1;
+        });
+      })
+      .map(function (m) { return { name: m.name }; });
+  }
+
   return {
     parkingLot: parkingLot,
     lockUp: lockUp,
     platform: platform,
     rosters: {
-      parkingLot: Object.values(parkingRosterMap).sort(function (a, b) {
+      parkingLot: filterMasterRoster_('parking', Object.values(parkingRosterMap).sort(function (a, b) {
         return a.name.localeCompare(b.name);
-      }),
-      lockUp: lockUpRef.roster,
-      platform: platformRef.roster,
+      })),
+      lockUp: filterMasterRoster_('lock', lockUpRef.roster),
+      platform: filterMasterRoster_('platform', platformRef.roster),
     },
   };
 }
@@ -873,6 +1052,25 @@ function saveAssignment(change, idToken) {
   return result;
 }
 
+function lookupPhoneForSheet_(name) {
+  const key = canonicalPersonKey_(name);
+  const master = readMasterRosterInternal_();
+  if (master.configured && master.phoneMap[key]) {
+    return master.phoneMap[key];
+  }
+
+  const parkingSheet = getSheet_('parkingLot');
+  const rows = parkingSheet.getRange(1, 1, parkingSheet.getLastRow(), 4).getValues();
+  for (let i = 2; i < rows.length; i += 1) {
+    const rowName = rows[i][2] != null ? String(rows[i][2]).trim() : '';
+    const rowPhone = rows[i][3] != null ? String(rows[i][3]).trim() : '';
+    if (rowName && rowPhone && canonicalPersonKey_(rowName) === key) {
+      return rowPhone;
+    }
+  }
+  return '';
+}
+
 function writeAssignmentCell_(change) {
   if (!change || !change.sheetType || !change.row) {
     throw new Error('Invalid assignment payload.');
@@ -893,9 +1091,8 @@ function writeAssignmentCell_(change) {
       throw new Error('Row ' + rowNum + ' is not an editable Parking Lot shift.');
     }
     sheet.getRange(rowNum, 3).setValue(name);
-    if (change.phone !== undefined) {
-      sheet.getRange(rowNum, 4).setValue(String(change.phone || '').trim());
-    }
+    const phone = change.phone !== undefined ? String(change.phone || '').trim() : lookupPhoneForSheet_(name);
+    sheet.getRange(rowNum, 4).setValue(phone);
     return { ok: true, row: rowNum, name: name };
   }
 

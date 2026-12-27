@@ -28,6 +28,7 @@ A serverless team site and drag-and-drop schedule editor hosted on Google Apps S
      - `SHEET_ID_PARKING_LOT` — ID from *2027 Parking Lot Assignments*
      - `SHEET_ID_LOCK_UP` — ID from *2027 Lock Up Rotation*
      - `SHEET_ID_PLATFORM` — ID from *2027 Platform Assignments*
+     - `SHEET_ID_TEAM_ROSTER` — ID from your *Master Team Roster* Sheet (`Name`, `Email`, `Roles`, and optional `Phone Number` kept on the sheet only)
      - `SHEET_ID_APP_DATA` — ID from your *NSBC Safety App Data* Sheet
      - `ADMIN_EMAILS` — comma-separated list of admin email addresses (for announcements, role descriptions, and drag-and-drop schedule editing)
      - `GOOGLE_CLIENT_ID` — your OAuth 2.0 Web Client ID from step 2
