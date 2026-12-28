@@ -227,6 +227,35 @@
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 18px; color: var(--nav-bg); }
+    .file-preview {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    #status a { color: inherit; font-weight: 600; text-decoration: underline; }
   </style>
   <script src="https://accounts.google.com/gsi/client" async defer onload="if (window.onGsiScriptLoad) window.onGsiScriptLoad()"></script>
 </head>
@@ -262,8 +291,41 @@
   <div class="auth-bar">
     <div id="user-meta" class="user-meta"></div>
     <div class="row-actions">
+      <button id="report-issue-btn" class="btn hidden" type="button">
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-3.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4.5Zm0 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>
+        Report Issue
+      </button>
       <div id="gsi-button"></div>
       <button id="sign-out-btn" class="btn hidden" type="button">Sign out</button>
+    </div>
+  </div>
+
+  <div id="issue-modal-backdrop" class="modal-backdrop hidden" role="presentation">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="issue-modal-title">
+      <h3 id="issue-modal-title">Report an Issue</h3>
+      <form id="issue-form" class="stack">
+        <div>
+          <label class="field-label" for="issue-title">Title</label>
+          <input id="issue-title" class="field" type="text" maxlength="200" placeholder="Short summary of the issue" required>
+        </div>
+        <div>
+          <label class="field-label" for="issue-desc">Description</label>
+          <textarea id="issue-desc" class="field" rows="4" maxlength="10000" placeholder="What happened, and what did you expect?" required></textarea>
+        </div>
+        <div>
+          <label class="field-label" for="issue-file">Screenshot or PDF (optional, 1 file, max 10 MB)</label>
+          <input id="issue-file" class="field" type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf">
+          <div id="issue-file-preview" class="file-preview hidden">
+            <span id="issue-file-name"></span>
+            <button id="issue-file-clear" class="btn" type="button" style="padding:2px 8px; font-size:12px;">Remove</button>
+          </div>
+        </div>
+        <div id="issue-error" class="hint hidden" style="color:var(--err-text); margin:0;"></div>
+        <div class="row-actions" style="justify-content:flex-end; margin-top:4px;">
+          <button id="issue-cancel-btn" class="btn" type="button">Cancel</button>
+          <button id="issue-submit-btn" class="btn primary" type="submit">Submit Issue</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -384,7 +446,10 @@
     function renderAuthControls(ctx) {
       const gsiContainer = document.getElementById('gsi-button');
       const signOutBtn = document.getElementById('sign-out-btn');
+      const reportBtn = document.getElementById('report-issue-btn');
       const metaEl = document.getElementById('user-meta');
+
+      reportBtn.classList.toggle('hidden', !ctx.email);
 
       if (ctx.email) {
         metaEl.textContent = 'Signed in as ' + (ctx.memberName ? ctx.memberName + ' (' + ctx.email + ')' : ctx.email);
@@ -1014,6 +1079,141 @@
         google.accounts.id.disableAutoSelect();
       }
       loadAllData();
+    });
+
+    const MAX_ISSUE_BYTES = 10 * 1024 * 1024;
+    const ALLOWED_ISSUE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'application/pdf'];
+    let selectedIssueFile = null;
+
+    function setIssueError(msg) {
+      const el = document.getElementById('issue-error');
+      el.textContent = msg || '';
+      el.classList.toggle('hidden', !msg);
+    }
+
+    function clearIssueFile() {
+      selectedIssueFile = null;
+      document.getElementById('issue-file').value = '';
+      document.getElementById('issue-file-preview').classList.add('hidden');
+      document.getElementById('issue-file-name').textContent = '';
+    }
+
+    function closeIssueModal() {
+      document.getElementById('issue-modal-backdrop').classList.add('hidden');
+      document.getElementById('issue-form').reset();
+      clearIssueFile();
+      setIssueError('');
+      document.getElementById('issue-submit-btn').disabled = false;
+      document.getElementById('issue-submit-btn').textContent = 'Submit Issue';
+    }
+
+    document.getElementById('report-issue-btn').addEventListener('click', function () {
+      setIssueError('');
+      document.getElementById('issue-modal-backdrop').classList.remove('hidden');
+      document.getElementById('issue-title').focus();
+    });
+
+    document.getElementById('issue-cancel-btn').addEventListener('click', closeIssueModal);
+    document.getElementById('issue-file-clear').addEventListener('click', function () {
+      clearIssueFile();
+      setIssueError('');
+    });
+    document.getElementById('issue-modal-backdrop').addEventListener('click', function (e) {
+      if (e.target === this) closeIssueModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !document.getElementById('issue-modal-backdrop').classList.contains('hidden')) {
+        closeIssueModal();
+      }
+    });
+
+    document.getElementById('issue-file').addEventListener('change', function (e) {
+      setIssueError('');
+      const files = e.target.files || [];
+      if (!files.length) {
+        clearIssueFile();
+        return;
+      }
+      if (files.length > 1) {
+        clearIssueFile();
+        setIssueError('Please attach only one file.');
+        return;
+      }
+      const file = files[0];
+      if (ALLOWED_ISSUE_TYPES.indexOf((file.type || '').toLowerCase()) === -1) {
+        clearIssueFile();
+        setIssueError('Unsupported file type. Please choose a PNG, JPEG, GIF, WebP, or PDF.');
+        return;
+      }
+      if (file.size > MAX_ISSUE_BYTES) {
+        clearIssueFile();
+        setIssueError('File exceeds the 10 MB limit.');
+        return;
+      }
+      selectedIssueFile = file;
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      document.getElementById('issue-file-name').textContent = file.name + ' (' + mb + ' MB)';
+      document.getElementById('issue-file-preview').classList.remove('hidden');
+    });
+
+    function showIssueSuccessStatus(result) {
+      const el = document.getElementById('status');
+      el.textContent = '';
+      el.appendChild(document.createTextNode('Issue #' + result.issueNumber + ' created: '));
+      const link = document.createElement('a');
+      link.href = result.issueUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'View on GitHub';
+      el.appendChild(link);
+      el.className = 'ok';
+    }
+
+    function sendIssuePayload(attachment) {
+      const submitBtn = document.getElementById('issue-submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+      setIssueError('');
+
+      google.script.run
+        .withSuccessHandler(function (result) {
+          closeIssueModal();
+          showIssueSuccessStatus(result);
+        })
+        .withFailureHandler(function (err) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Issue';
+          setIssueError('Submit failed: ' + (err && err.message ? err.message : err));
+        })
+        .reportIssue({
+          title: document.getElementById('issue-title').value,
+          description: document.getElementById('issue-desc').value,
+          view: HERO_TITLES[activeTab] || activeTab,
+          attachment: attachment || null,
+        }, currentIdToken);
+    }
+
+    document.getElementById('issue-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!selectedIssueFile) {
+        sendIssuePayload(null);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        const dataUrl = String(reader.result || '');
+        const commaIdx = dataUrl.indexOf(',');
+        const base64Data = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+        sendIssuePayload({
+          name: selectedIssueFile.name,
+          mimeType: selectedIssueFile.type,
+          base64Data: base64Data,
+        });
+      };
+      reader.onerror = function () {
+        setIssueError('Could not read the selected file.');
+      };
+      reader.readAsDataURL(selectedIssueFile);
     });
 
     document.getElementById('roster-search').addEventListener('input', renderTeamRoster);

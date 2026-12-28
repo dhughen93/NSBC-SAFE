@@ -9,6 +9,9 @@ const PROP_KEYS = {
   appData: 'SHEET_ID_APP_DATA',
   adminEmails: 'ADMIN_EMAILS',
   googleClientId: 'GOOGLE_CLIENT_ID',
+  githubToken: 'GITHUB_TOKEN',
+  githubRepo: 'GITHUB_REPO',
+  issueFolderId: 'DRIVE_ISSUE_FOLDER_ID',
 };
 
 const APP_DATA_TABS = {
@@ -23,8 +26,8 @@ const APP_DATA_TABS = {
 };
 
 /**
- * Serve the drag-and-drop schedule editor HTML UI.
- * Runs as the accessing Google user so Sheets permissions are enforced per editor.
+ * Serve the NorthStone Safety Team site and schedule editor HTML UI.
+ * Runs as the deploying Google account (`USER_DEPLOYING`); visitors authenticate via Google Sign-In.
  */
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -1144,4 +1147,171 @@ function writeAssignmentCell_(change) {
   }
 
   throw new Error('Unsupported sheetType: ' + change.sheetType);
+}
+
+const MAX_ISSUE_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const ALLOWED_ISSUE_MIME_TYPES = {
+  'image/png': true,
+  'image/jpeg': true,
+  'image/jpg': true,
+  'image/gif': true,
+  'image/webp': true,
+  'application/pdf': true,
+};
+
+function getOrCreateIssueFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const existingId = String(props.getProperty(PROP_KEYS.issueFolderId) || '').trim();
+  if (existingId) {
+    try {
+      return DriveApp.getFolderById(existingId);
+    } catch (err) {
+      throw new Error(
+        'Cannot access DRIVE_ISSUE_FOLDER_ID. Verify the folder ID exists and the deploying account has access.',
+      );
+    }
+  }
+
+  return withScriptLock_(function () {
+    const lockedId = String(props.getProperty(PROP_KEYS.issueFolderId) || '').trim();
+    if (lockedId) return DriveApp.getFolderById(lockedId);
+
+    const folder = DriveApp.createFolder('NSBC Safety Issue Screenshots');
+    props.setProperty(PROP_KEYS.issueFolderId, folder.getId());
+    return folder;
+  });
+}
+
+function sanitizeFileName_(name) {
+  return String(name || 'attachment')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/_+/g, '_')
+    .slice(0, 100);
+}
+
+function uploadIssueAttachment_(attachment) {
+  if (!attachment) return null;
+
+  const mimeType = String(attachment.mimeType || '').trim().toLowerCase();
+  if (!ALLOWED_ISSUE_MIME_TYPES[mimeType]) {
+    throw new Error('Unsupported attachment type. Please upload a PNG, JPEG, GIF, WebP, or PDF file.');
+  }
+
+  const base64Data = String(attachment.base64Data || '').trim();
+  if (!base64Data) {
+    throw new Error('Attachment data is empty.');
+  }
+
+  const bytes = Utilities.base64Decode(base64Data);
+  if (bytes.length > MAX_ISSUE_ATTACHMENT_BYTES) {
+    throw new Error('Attachment exceeds the 10 MB limit.');
+  }
+
+  const timestamp = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyyMMdd-HHmmss');
+  const safeName = sanitizeFileName_(attachment.name);
+  const blob = Utilities.newBlob(bytes, mimeType, timestamp + '_' + safeName);
+  const folder = getOrCreateIssueFolder_();
+  const file = folder.createFile(blob);
+
+  return {
+    name: file.getName(),
+    url: file.getUrl(),
+    sizeBytes: bytes.length,
+  };
+}
+
+/**
+ * Create a GitHub issue from a signed-in user's bug report, optionally uploading
+ * a single screenshot/PDF (max 10 MB) to Google Drive and linking it in the issue body.
+ *
+ * @param {{ title: string, description: string, view?: string, attachment?: { name: string, mimeType: string, base64Data: string } | null }} payload
+ * @param {string} [idToken]
+ */
+function reportIssue(payload, idToken) {
+  const ctx = getAppContext(idToken);
+  if (!ctx.email) {
+    throw new Error('Please sign in with Google before reporting an issue.');
+  }
+
+  const title = String((payload && payload.title) || '').trim();
+  const description = String((payload && payload.description) || '').trim();
+  const view = String((payload && payload.view) || 'Unknown').trim();
+
+  if (!title) {
+    throw new Error('Issue title is required.');
+  }
+  if (title.length > 200) {
+    throw new Error('Issue title must be 200 characters or fewer.');
+  }
+  if (!description) {
+    throw new Error('Issue description is required.');
+  }
+  if (description.length > 10000) {
+    throw new Error('Issue description must be 10,000 characters or fewer.');
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const token = String(props.getProperty(PROP_KEYS.githubToken) || '').trim();
+  const repo = String(props.getProperty(PROP_KEYS.githubRepo) || '').trim();
+  if (!token) {
+    throw new Error('Missing Script Property: ' + PROP_KEYS.githubToken);
+  }
+  if (!repo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+    throw new Error('Missing or invalid Script Property: ' + PROP_KEYS.githubRepo + ' (expected owner/repo).');
+  }
+
+  const uploaded = payload && payload.attachment
+    ? uploadIssueAttachment_(payload.attachment)
+    : null;
+
+  const reporterLabel = ctx.memberName ? ctx.memberName + ' (' + ctx.email + ')' : ctx.email;
+  const bodyLines = [description];
+  if (uploaded) {
+    bodyLines.push('', '### Attachment', '- [' + uploaded.name + '](' + uploaded.url + ')');
+  }
+  bodyLines.push(
+    '',
+    '---',
+    '**Reported by:** ' + reporterLabel,
+    '**Page:** ' + view,
+    '**Submitted:** ' + new Date().toISOString(),
+  );
+
+  const response = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/issues', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'NSBC-Safety-Team-AppsScript',
+    },
+    payload: JSON.stringify({
+      title: title,
+      body: bodyLines.join('\n'),
+      labels: ['user-reported'],
+    }),
+    muteHttpExceptions: true,
+  });
+
+  const status = response.getResponseCode();
+  const text = response.getContentText() || '';
+  if (status < 200 || status >= 300) {
+    let detail = text;
+    try {
+      const parsedErr = JSON.parse(text);
+      if (parsedErr && parsedErr.message) detail = parsedErr.message;
+    } catch (err) {
+      // Keep raw response text
+    }
+    throw new Error('GitHub issue creation failed (' + status + '): ' + detail);
+  }
+
+  const data = JSON.parse(text);
+  return {
+    ok: true,
+    issueNumber: data.number,
+    issueUrl: data.html_url,
+    attachmentUrl: uploaded ? uploaded.url : '',
+  };
 }
