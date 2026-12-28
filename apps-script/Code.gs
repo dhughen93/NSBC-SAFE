@@ -1097,15 +1097,17 @@ function writeAssignmentCell_(change) {
   }
 
   if (change.sheetType === 'lockUp') {
-    if (!Number.isInteger(rowNum) || rowNum < 1 || rowNum > sheet.getLastRow()) {
+    const lastRow = sheet.getLastRow();
+    if (!Number.isInteger(rowNum) || rowNum < 1 || rowNum > lastRow) {
       throw new Error('Row ' + rowNum + ' is outside the Lockup sheet.');
     }
 
-    let lastLockUpRow = sheet.getLastRow();
-    for (let i = 1; i <= sheet.getLastRow(); i += 1) {
-      const sectionMarker = normalizeNameKey_(sheet.getRange(i, 4).getValue());
+    let lastLockUpRow = lastRow;
+    const markers = sheet.getRange(1, 4, lastRow, 1).getValues();
+    for (let i = 0; i < markers.length; i += 1) {
+      const sectionMarker = normalizeNameKey_(markers[i][0]);
       if (sectionMarker === 'notes' || sectionMarker === 'notes:') {
-        lastLockUpRow = i - 1;
+        lastLockUpRow = i;
         break;
       }
     }
@@ -1114,8 +1116,9 @@ function writeAssignmentCell_(change) {
     }
 
     let lockUpMonth = null;
-    for (let monthRow = rowNum; monthRow >= 1; monthRow -= 1) {
-      const parsedMonth = parseMonthIndex_(sheet.getRange(monthRow, 1).getValue());
+    const monthValues = sheet.getRange(1, 1, lastRow, 1).getValues();
+    for (let monthRow = rowNum - 1; monthRow >= 0; monthRow -= 1) {
+      const parsedMonth = parseMonthIndex_(monthValues[monthRow][0]);
       if (parsedMonth !== null) {
         lockUpMonth = parsedMonth;
         break;
