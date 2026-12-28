@@ -860,11 +860,13 @@ function claimOpenShift(shiftId, idToken) {
   if (!ctx.appDataReady) {
     throw new Error('App data spreadsheet (SHEET_ID_APP_DATA) is not configured.');
   }
-  if (!ctx.email) {
-    throw new Error('Sign in with Google to claim a shift.');
+  if (!ctx.email || !ctx.memberName) {
+    throw new Error(
+      'You must be a registered team member to claim a shift.'
+    );
   }
 
-  const claimerName = ctx.memberName || ctx.email;
+  const claimerName = ctx.memberName;
 
   return withScriptLock_(function () {
     const openRow = readTabObjects_('OpenShifts').find(function (s) {
