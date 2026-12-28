@@ -1,62 +1,68 @@
 # NSBC-SAFE
 
-Automated schedule reminders for the NSBC Safety Team. The app checks who is scheduled for the next church service and posts a summary message to the team's **GroupMe** chat.
+NSBC-SAFE manages and announces the NSBC Safety Team schedule. It reads parking-lot, lock-up, and platform assignments, posts a concise schedule summary to the team's **GroupMe** chat, and includes a Google Apps Script web editor for team and schedule management.
 
-- **Thursday–Sunday:** looks up the upcoming **Sunday** (or today if it is Sunday)
-- **Monday–Wednesday:** looks up the upcoming **Wednesday** (or today if it is Wednesday)
-- All dates are calculated in **Central Time** (`America/Chicago`).
+- **Thursday–Sunday:** uses the upcoming Sunday, or today on Sunday.
+- **Monday–Wednesday:** uses the upcoming Wednesday, or today on Wednesday.
+- **Automated runs:** GitHub Actions sends notifications at **8:07 AM Central Time** on Sundays and Wednesdays.
+- All notifier date calculations use **Central Time** (`America/Chicago`).
 
----
+## Features
+
+- Reads schedules from local `.xlsx`/`.csv` files or live Google Sheets.
+- Sends schedule summaries to a GroupMe bot, or prints them in dry-run mode.
+- Provides a web-based schedule editor with Google sign-in and admin permissions.
+- Supports Home and My Shifts, open-shift claiming/releasing, announcements, role descriptions, and a searchable team roster.
+- Keeps master roster names synchronized with the schedule editor; phone numbers are not shown in the web interface.
 
 ## Requirements
 
-### To run the app on a computer
-1. **Node.js (v20 or newer)** installed.
-2. Run `npm install` once in the project folder to install the spreadsheet reader (`xlsx`).
-3. **Schedule data** from one of two sources:
-   - **Local files (offline/testing):** `parking_lot.xlsx`, `lock_up.xlsx`, and `platform.xlsx` (or `.csv` versions) placed in the `data/` folder.
-   - **Google Sheets (live/production):** A Google service account JSON key (with Viewer access to the sheets) and the Spreadsheet IDs for:
-     - *2027 Lock Up Rotation*
-     - *2027 Parking Lot Assignments*
-     - *2027 Platform Assignments*
+- **Node.js 20 or newer**
+- **GitHub Actions** for scheduled production notifications, or a local runner
+- A **GroupMe bot** for live notifications
+- One of the schedule sources below:
+  - **Local:** `parking_lot.xlsx`, `lock_up.xlsx`, and `platform.xlsx` (or `.csv` versions) in `data/`
+  - **Google Sheets:** a service account with Viewer access plus the IDs for the lock-up, parking-lot, and platform spreadsheets
 
-### To receive notifications
-- You must be in the **NSBC Safety Team GroupMe chat** where the GroupMe bot is added, with GroupMe notifications turned on in the app.
-- To actually send a message to GroupMe (instead of previewing it on screen), the app must be running with `APP_ENV=production`, `DRY_RUN=false`, and a valid `GROUPME_BOT_ID`.
-
----
+To post to GroupMe, set `APP_ENV=production`, `DRY_RUN=false`, and provide a valid `GROUPME_BOT_ID`.
 
 ## Running Locally
 
-### 1. First-time setup
-1. Make a copy of `.env.example` and name it `.env`.
-2. Open `.env` and fill in your settings (never share or commit `.env` to Git).
+### First-time setup
 
-### 2. Development / Dry-Run Mode (Safe Testing)
-In development or dry-run mode, **nothing is posted to GroupMe**. The message is only printed to your terminal screen.
+1. Run `npm install`.
+2. Make a copy of `.env.example` and name it `.env`.
+3. Fill in the settings in `.env`. Never share or commit `.env`.
 
-In `.env`, use:
+### Development / dry-run mode
+
+Dry-run mode prints the message locally and never posts it to GroupMe:
+
 ```env
 APP_ENV=development
 DRY_RUN=true
 SCHEDULE_SOURCE=local
+TIMEZONE=America/Chicago
+DATA_DIR=./data
 ```
 
 Then run:
+
 ```powershell
 npm start
 ```
 
-To generate anonymized sample spreadsheets and run the offline tests:
+Generate anonymized sample schedules and run the offline tests:
+
 ```powershell
 node scripts/generateSampleData.js
 npm test
 ```
 
-### 3. Production Mode (Live Google Sheets + GroupMe)
-In production mode, the app pulls live schedules from Google Sheets and posts the message to GroupMe.
+### Production mode
 
-In `.env`, set:
+Production mode reads live Google Sheets and posts to GroupMe:
+
 ```env
 APP_ENV=production
 DRY_RUN=false
@@ -69,20 +75,15 @@ SHEET_ID_PLATFORM=<platform-sheet-id>
 GROUPME_BOT_ID=<your-groupme-bot-id>
 ```
 
-> **Tip:** If you want to test reading your live Google Sheets **without** posting to GroupMe, set `DRY_RUN=true` before running `npm start`.
+`GOOGLE_APPLICATION_CREDENTIALS` is also supported as an alternative to `GOOGLE_SERVICE_ACCOUNT_KEY`.
 
-Then run:
-```powershell
-npm start
-```
+To read live sheets without posting, set `DRY_RUN=true` and run `npm start`.
 
-*(For automated runs, `.github/workflows/workflow-notify.yml` runs this same production command via GitHub Actions using Repository Secrets.)*
+Automated notifications use `.github/workflows/workflow-notify.yml` and repository secrets for the Google credentials, sheet IDs, and GroupMe bot ID.
 
----
+## Notification Output
 
-## Understanding the Output
-
-When the app runs, it builds a message like this:
+Example message:
 
 ```text
 NSBC Safety Team (2027-01-03)
@@ -99,16 +100,22 @@ Platform:
 - John Doe
 ```
 
-- **Header (`2027-01-03`):** The date of the upcoming Sunday or Wednesday service.
-- **Parking Lot:**
-  - `[M]` = Morning service
-  - `[E]` = Evening service
-  - No tag = Wednesday evening service
-- **Lockup:** The two members assigned to lock up the building for that month.
-- **Platform:** Shown **only on Sundays** (omitted on Wednesdays). If no one is listed for that Sunday, it displays `Platform: None scheduled` so missing entries are easy to spot.
-- **Dry-run prefix (`[DRY-RUN GroupMe (...)]`):** Indicates the message was **only printed to your screen** and was **not** sent to GroupMe.
+- **Header:** the upcoming Sunday or Wednesday date.
+- **Parking Lot:** `[M]` is morning, `[E]` is evening, and a Wednesday assignment has no tag.
+- **Lockup:** the two members assigned to lock up for the month.
+- **Platform:** shown only on Sundays. It says `Platform: None scheduled` when no assignment is found.
+- **Dry-run output:** prefixed with `[DRY-RUN GroupMe (...)]`; the message was not sent.
 
----
+## Schedule Web Editor
 
-## Editing Schedules (Google Apps Script Web App)
-To update schedules via a drag-and-drop web UI without running a server, see [apps-script/README.md](apps-script/README.md).
+The Google Apps Script web app provides a visual schedule interface without running a local server. It includes:
+
+- Schedule tabs for Parking Lot, Lockup, and Platform.
+- Home, My Shifts, and Open Shifts views.
+- Shift claiming and releasing.
+- Announcements and role descriptions.
+- A synchronized team roster.
+- Admin-only schedule and roster editing.
+- Google Sign-In for identifying users and enforcing admin access.
+
+Detailed deployment, script properties, and Google OAuth setup are documented in [apps-script/README.md](apps-script/README.md). No server process is required; the web app runs as a Google Apps Script web deployment.
