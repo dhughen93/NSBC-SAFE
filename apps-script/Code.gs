@@ -860,11 +860,13 @@ function claimOpenShift(shiftId, idToken) {
   if (!ctx.appDataReady) {
     throw new Error('App data spreadsheet (SHEET_ID_APP_DATA) is not configured.');
   }
-  if (!ctx.email) {
-    throw new Error('Sign in with Google to claim a shift.');
+  if (!ctx.email || !ctx.memberName) {
+    throw new Error(
+      'You must be a registered team member to claim a shift.'
+    );
   }
 
-  const claimerName = ctx.memberName || ctx.email;
+  const claimerName = ctx.memberName;
 
   return withScriptLock_(function () {
     const openRow = readTabObjects_('OpenShifts').find(function (s) {
@@ -1097,15 +1099,17 @@ function writeAssignmentCell_(change) {
   }
 
   if (change.sheetType === 'lockUp') {
-    if (!Number.isInteger(rowNum) || rowNum < 1 || rowNum > sheet.getLastRow()) {
+    const lastRow = sheet.getLastRow();
+    if (!Number.isInteger(rowNum) || rowNum < 1 || rowNum > lastRow) {
       throw new Error('Row ' + rowNum + ' is outside the Lockup sheet.');
     }
 
-    let lastLockUpRow = sheet.getLastRow();
-    for (let i = 1; i <= sheet.getLastRow(); i += 1) {
-      const sectionMarker = normalizeNameKey_(sheet.getRange(i, 4).getValue());
+    let lastLockUpRow = lastRow;
+    const markers = sheet.getRange(1, 4, lastRow, 1).getValues();
+    for (let i = 0; i < markers.length; i += 1) {
+      const sectionMarker = normalizeNameKey_(markers[i][0]);
       if (sectionMarker === 'notes' || sectionMarker === 'notes:') {
-        lastLockUpRow = i - 1;
+        lastLockUpRow = i;
         break;
       }
     }
@@ -1114,8 +1118,9 @@ function writeAssignmentCell_(change) {
     }
 
     let lockUpMonth = null;
-    for (let monthRow = rowNum; monthRow >= 1; monthRow -= 1) {
-      const parsedMonth = parseMonthIndex_(sheet.getRange(monthRow, 1).getValue());
+    const monthValues = sheet.getRange(1, 1, lastRow, 1).getValues();
+    for (let monthRow = rowNum - 1; monthRow >= 0; monthRow -= 1) {
+      const parsedMonth = parseMonthIndex_(monthValues[monthRow][0]);
       if (parsedMonth !== null) {
         lockUpMonth = parsedMonth;
         break;
