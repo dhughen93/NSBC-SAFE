@@ -256,8 +256,13 @@
       margin-top: 6px;
     }
     #status a { color: inherit; font-weight: 600; text-decoration: underline; }
+    .login-wrap {
+      max-width: 420px;
+      margin: 28px auto;
+      padding: 0 16px;
+    }
+    .login-wrap h2 { font-size: 16px; color: var(--nav-bg); text-transform: none; letter-spacing: 0; margin: 0 0 8px; }
   </style>
-  <script src="https://accounts.google.com/gsi/client" async defer onload="if (window.onGsiScriptLoad) window.onGsiScriptLoad()"></script>
 </head>
 <body>
   <header>
@@ -295,10 +300,34 @@
         <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-3.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4.5Zm0 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>
         Report Issue
       </button>
-      <div id="gsi-button"></div>
       <button id="sign-out-btn" class="btn hidden" type="button">Sign out</button>
     </div>
   </div>
+
+  <section id="login-view" class="login-wrap hidden">
+    <div class="panel">
+      <h2>Sign in</h2>
+      <p class="hint">Enter your email on the team roster to receive a 6-digit sign-in code.</p>
+      <div id="login-status" class="hint hidden" role="status" aria-live="polite" style="margin:0 0 10px;"></div>
+      <form id="otp-email-form" class="stack">
+        <div>
+          <label class="field-label" for="otp-email">Email</label>
+          <input id="otp-email" class="field" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <button id="otp-send-btn" class="btn primary" type="submit">Send code</button>
+      </form>
+      <form id="otp-code-form" class="stack hidden">
+        <div>
+          <label class="field-label" for="otp-code">6-digit code</label>
+          <input id="otp-code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+        </div>
+        <div class="row-actions">
+          <button id="otp-verify-btn" class="btn primary" type="submit">Verify &amp; Sign in</button>
+          <button id="otp-back-btn" class="btn" type="button">Change email</button>
+        </div>
+      </form>
+    </div>
+  </section>
 
   <div id="issue-modal-backdrop" class="modal-backdrop hidden" role="presentation">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="issue-modal-title">
@@ -434,54 +463,78 @@
     };
     let activeTab = 'home';
     let selectedMember = null;
-    let currentIdToken = sessionStorage.getItem('nsbc_id_token') || '';
-    let gsiInitialized = false;
+    let sessionToken = sessionStorage.getItem('nsbc_session_token') || '';
+    let sessionRole = sessionStorage.getItem('nsbc_session_role') || '';
+    let pendingOtpEmail = '';
 
-    window.onGsiScriptLoad = function () {
-      if (homeState && homeState.context) {
-        renderAuthControls(homeState.context);
+    function isAdminRole() {
+      return sessionRole === 'admin';
+    }
+
+    function setLoginStatus(msg, isError) {
+      const el = document.getElementById('login-status');
+      el.textContent = msg || '';
+      el.style.color = isError ? 'var(--err-text)' : 'var(--ok-text)';
+      el.classList.toggle('hidden', !msg);
+    }
+
+    function showLoginView(message, isError) {
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('home-view').classList.add('hidden');
+      document.getElementById('roles-view').classList.add('hidden');
+      document.getElementById('team-roster-view').classList.add('hidden');
+      document.getElementById('editor-view').classList.add('hidden');
+      document.getElementById('status').className = '';
+      document.getElementById('user-meta').textContent = 'Sign in with your roster email to continue.';
+      document.getElementById('sign-out-btn').classList.add('hidden');
+      document.getElementById('report-issue-btn').classList.add('hidden');
+      document.getElementById('otp-email-form').classList.remove('hidden');
+      document.getElementById('otp-code-form').classList.add('hidden');
+      document.getElementById('otp-code').value = '';
+      setLoginStatus(message || '', Boolean(isError));
+    }
+
+    function clearSessionAndShowLogin(message) {
+      sessionToken = '';
+      sessionRole = '';
+      pendingOtpEmail = '';
+      sessionStorage.removeItem('nsbc_session_token');
+      sessionStorage.removeItem('nsbc_session_role');
+      homeState.context = { email: '', role: '', memberName: '', isAdmin: false, appDataReady: false };
+      showLoginView(message, Boolean(message));
+    }
+
+    function isSessionExpiredError(err) {
+      const msg = String(err && err.message ? err.message : err || '');
+      return msg.indexOf('SESSION_EXPIRED') !== -1;
+    }
+
+    function handleRpcError(err, prefix, statusFn) {
+      if (isSessionExpiredError(err)) {
+        clearSessionAndShowLogin('Your session expired. Please sign in again.');
+        return;
       }
-    };
+      const msg = prefix + (err && err.message ? err.message : err);
+      if (statusFn) {
+        statusFn(msg);
+      } else {
+        setStatus(msg, 'err');
+      }
+    }
 
     function renderAuthControls(ctx) {
-      const gsiContainer = document.getElementById('gsi-button');
       const signOutBtn = document.getElementById('sign-out-btn');
       const reportBtn = document.getElementById('report-issue-btn');
       const metaEl = document.getElementById('user-meta');
 
-      reportBtn.classList.toggle('hidden', !ctx.email);
+      reportBtn.classList.toggle('hidden', !sessionToken || !ctx.email);
+      signOutBtn.classList.toggle('hidden', !sessionToken);
 
       if (ctx.email) {
         metaEl.textContent = 'Signed in as ' + (ctx.memberName ? ctx.memberName + ' (' + ctx.email + ')' : ctx.email);
-        gsiContainer.innerHTML = '';
-        signOutBtn.classList.toggle('hidden', !currentIdToken);
         return;
       }
-
-      signOutBtn.classList.add('hidden');
-      if (!ctx.googleClientId) {
-        metaEl.textContent = 'Sign in unavailable (GOOGLE_CLIENT_ID not configured)';
-        return;
-      }
-
-      metaEl.textContent = 'Sign in to view My Shifts or claim/release shifts:';
-      if (window.google && google.accounts && google.accounts.id) {
-        if (!gsiInitialized) {
-          google.accounts.id.initialize({
-            client_id: ctx.googleClientId,
-            callback: function (res) {
-              if (res && res.credential) {
-                currentIdToken = res.credential;
-                sessionStorage.setItem('nsbc_id_token', currentIdToken);
-                loadAllData();
-              }
-            },
-          });
-          gsiInitialized = true;
-        }
-        gsiContainer.innerHTML = '';
-        google.accounts.id.renderButton(gsiContainer, { theme: 'outline', size: 'small' });
-      }
+      metaEl.textContent = 'Sign in with your roster email to continue.';
     }
 
     function setStatus(msg, type) {
@@ -539,9 +592,9 @@
     }
 
     function renderAnnouncements() {
-      const ctx = homeState.context || {};
+      const isAdmin = isAdminRole();
       const form = document.getElementById('announcement-form');
-      form.classList.toggle('hidden', !ctx.isAdmin);
+      form.classList.toggle('hidden', !isAdmin);
 
       const list = document.getElementById('announcements-list');
       list.innerHTML = '';
@@ -577,7 +630,7 @@
         content.appendChild(body);
         card.appendChild(content);
 
-        if (ctx.isAdmin) {
+        if (isAdmin) {
           const actions = document.createElement('div');
           actions.className = 'row-actions';
           const pinBtn = document.createElement('button');
@@ -585,9 +638,9 @@
           pinBtn.textContent = (item.pinned === true || item.pinned === 'true') ? 'Unpin' : 'Pin';
           pinBtn.addEventListener('click', function () {
             google.script.run
-            .withSuccessHandler(function () { loadAllData(); })
-            .withFailureHandler(function (err) { setStatus('Pin failed: ' + (err.message || err), 'err'); })
-            .toggleAnnouncementPin(item.id, currentIdToken);
+              .withSuccessHandler(function () { loadAllData(); })
+              .withFailureHandler(function (err) { handleRpcError(err, 'Pin failed: '); })
+              .toggleAnnouncementPin(sessionToken, item.id);
           });
 
           const delBtn = document.createElement('button');
@@ -596,8 +649,8 @@
           delBtn.addEventListener('click', function () {
             google.script.run
               .withSuccessHandler(function () { loadAllData(); })
-              .withFailureHandler(function (err) { setStatus('Delete failed: ' + (err.message || err), 'err'); })
-              .deleteAnnouncement(item.id, currentIdToken);
+              .withFailureHandler(function (err) { handleRpcError(err, 'Delete failed: '); })
+              .deleteAnnouncement(sessionToken, item.id);
           });
           actions.appendChild(pinBtn);
           actions.appendChild(delBtn);
@@ -609,7 +662,7 @@
     }
 
     function renderRoles() {
-      const ctx = homeState.context || {};
+      const isAdmin = isAdminRole();
       const container = document.getElementById('roles-list');
       container.innerHTML = '';
 
@@ -636,7 +689,7 @@
         card.appendChild(summary);
         card.appendChild(checklist);
 
-        if (ctx.isAdmin) {
+        if (isAdmin) {
           const editBtn = document.createElement('button');
           editBtn.className = 'btn';
           editBtn.style.marginTop = '10px';
@@ -710,14 +763,14 @@
               })
               .withFailureHandler(function (err) {
                 saveBtn.disabled = false;
-                setStatus('Role save failed: ' + (err.message || err), 'err');
+                handleRpcError(err, 'Role save failed: ');
               })
-              .saveRoleDescription({
+              .saveRoleDescription(sessionToken, {
                 roleKey: role.roleKey,
                 title: titleInput.value,
                 summary: sumArea.value,
                 checklist: chkArea.value,
-              }, currentIdToken);
+              });
           });
 
           card.appendChild(editBtn);
@@ -737,8 +790,7 @@
     }
 
     function renderTeamRoster() {
-      const ctx = homeState.context || {};
-      const canEdit = Boolean(ctx.isAdmin && homeState.masterRosterConfigured);
+      const canEdit = Boolean(isAdminRole() && homeState.masterRosterConfigured);
       document.getElementById('add-roster-btn').classList.toggle('hidden', !canEdit);
       document.getElementById('roster-actions-th').classList.toggle('hidden', !canEdit);
 
@@ -777,9 +829,9 @@
                 loadAllData();
               })
               .withFailureHandler(function (err) {
-                setStatus('Remove failed: ' + (err.message || err), 'err');
+                handleRpcError(err, 'Remove failed: ');
               })
-              .deleteRosterMember(member.row, currentIdToken);
+              .deleteRosterMember(sessionToken, member.row);
           });
           actionTd.appendChild(editBtn);
           actionTd.appendChild(delBtn);
@@ -826,9 +878,9 @@
               })
               .withFailureHandler(function (err) {
                 claimBtn.disabled = false;
-                setStatus('Claim failed: ' + (err && err.message ? err.message : err), 'err');
+                handleRpcError(err, 'Claim failed: ');
               })
-              .claimOpenShift(shift.shiftId, currentIdToken);
+              .claimOpenShift(sessionToken, shift.shiftId);
           });
 
           card.appendChild(info);
@@ -879,9 +931,9 @@
               })
               .withFailureHandler(function (err) {
                 releaseBtn.disabled = false;
-                setStatus('Release failed: ' + (err && err.message ? err.message : err), 'err');
+                handleRpcError(err, 'Release failed: ');
               })
-              .releaseMyShift({ sheetType: shift.sheetType, row: shift.row }, currentIdToken);
+              .releaseMyShift(sessionToken, { sheetType: shift.sheetType, row: shift.row });
           });
 
           actions.appendChild(calLink);
@@ -919,8 +971,8 @@
     }
 
     function assignMember(item, member) {
-      if (!(homeState.context && homeState.context.isAdmin)) {
-        setStatus('Admin sign-in required to edit schedules directly.', 'err');
+      if (!isAdminRole()) {
+        setStatus('Admin access required to edit schedules directly.', 'err');
         return;
       }
       setStatus('Saving ' + member.name + '...', 'info');
@@ -932,17 +984,17 @@
           loadAllData();
         })
         .withFailureHandler(function (err) {
-          setStatus('Save failed: ' + (err && err.message ? err.message : err), 'err');
+          handleRpcError(err, 'Save failed: ');
         })
-        .saveAssignment({
+        .saveAssignment(sessionToken, {
           sheetType: activeTab,
           row: item.row,
           name: member.name,
-        }, currentIdToken);
+        });
     }
 
     function renderShifts() {
-      const isAdmin = Boolean(homeState.context && homeState.context.isAdmin);
+      const isAdmin = isAdminRole();
       document.getElementById('shifts-title').textContent = TAB_LABELS[activeTab];
       document.getElementById('roster-panel').classList.toggle('hidden', !isAdmin);
       document.getElementById('editor-view').classList.toggle('readonly', !isAdmin);
@@ -1031,6 +1083,11 @@
     };
 
     function render() {
+      if (!sessionToken) {
+        showLoginView();
+        return;
+      }
+      document.getElementById('login-view').classList.add('hidden');
       document.getElementById('hero-title').textContent = HERO_TITLES[activeTab] || 'NorthStone Safety Team';
       const isHome = activeTab === 'home';
       const isRoles = activeTab === 'roles';
@@ -1049,7 +1106,7 @@
       } else if (isTeamRoster) {
         renderTeamRoster();
       } else {
-        if (homeState.context && homeState.context.isAdmin) renderRoster();
+        if (isAdminRole()) renderRoster();
         renderShifts();
       }
     }
@@ -1067,18 +1124,69 @@
           loadAllData();
         })
         .withFailureHandler(function (err) {
-          setStatus('Post failed: ' + (err && err.message ? err.message : err), 'err');
+          handleRpcError(err, 'Post failed: ');
         })
-        .saveAnnouncement({ title: title, body: body, pinned: pinned }, currentIdToken);
+        .saveAnnouncement(sessionToken, { title: title, body: body, pinned: pinned });
+    });
+
+    document.getElementById('otp-email-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const email = document.getElementById('otp-email').value.trim();
+      const btn = document.getElementById('otp-send-btn');
+      btn.disabled = true;
+      setLoginStatus('Sending code...', false);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          pendingOtpEmail = email;
+          document.getElementById('otp-email-form').classList.add('hidden');
+          document.getElementById('otp-code-form').classList.remove('hidden');
+          setLoginStatus((res && res.message) || 'If that email is on the roster, a code was sent.', false);
+          document.getElementById('otp-code').focus();
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          setLoginStatus('Could not send code: ' + (err && err.message ? err.message : err), true);
+        })
+        .requestCode(email);
+    });
+
+    document.getElementById('otp-back-btn').addEventListener('click', function () {
+      document.getElementById('otp-code-form').classList.add('hidden');
+      document.getElementById('otp-email-form').classList.remove('hidden');
+      document.getElementById('otp-code').value = '';
+      setLoginStatus('', false);
+    });
+
+    document.getElementById('otp-code-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const code = document.getElementById('otp-code').value.trim();
+      const btn = document.getElementById('otp-verify-btn');
+      btn.disabled = true;
+      setLoginStatus('Verifying code...', false);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          if (!res || !res.ok || !res.token) {
+            setLoginStatus((res && res.error) || 'Invalid or expired code.', true);
+            return;
+          }
+          sessionToken = res.token;
+          sessionRole = res.role || 'member';
+          sessionStorage.setItem('nsbc_session_token', sessionToken);
+          sessionStorage.setItem('nsbc_session_role', sessionRole);
+          setLoginStatus('', false);
+          loadAllData();
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          setLoginStatus('Verification failed: ' + (err && err.message ? err.message : err), true);
+        })
+        .verifyCode(pendingOtpEmail || document.getElementById('otp-email').value.trim(), code);
     });
 
     document.getElementById('sign-out-btn').addEventListener('click', function () {
-      currentIdToken = '';
-      sessionStorage.removeItem('nsbc_id_token');
-      if (window.google && google.accounts && google.accounts.id) {
-        google.accounts.id.disableAutoSelect();
-      }
-      loadAllData();
+      clearSessionAndShowLogin('');
     });
 
     const MAX_ISSUE_BYTES = 10 * 1024 * 1024;
@@ -1183,14 +1291,14 @@
         .withFailureHandler(function (err) {
           submitBtn.disabled = false;
           submitBtn.textContent = 'Submit Issue';
-          setIssueError('Submit failed: ' + (err && err.message ? err.message : err));
+          handleRpcError(err, 'Submit failed: ', setIssueError);
         })
-        .reportIssue({
+        .reportIssue(sessionToken, {
           title: document.getElementById('issue-title').value,
           description: document.getElementById('issue-desc').value,
           view: HERO_TITLES[activeTab] || activeTab,
           attachment: attachment || null,
-        }, currentIdToken);
+        });
     }
 
     document.getElementById('issue-form').addEventListener('submit', function (e) {
@@ -1232,14 +1340,14 @@
           loadAllData();
         })
         .withFailureHandler(function (err) {
-          setStatus('Roster save failed: ' + (err && err.message ? err.message : err), 'err');
+          handleRpcError(err, 'Roster save failed: ');
         })
-        .saveRosterMember({
+        .saveRosterMember(sessionToken, {
           row: rowVal ? Number(rowVal) : null,
           status: document.getElementById('roster-status').value,
           name: document.getElementById('roster-name').value,
           email: document.getElementById('roster-email').value,
-        }, currentIdToken);
+        });
     });
 
     document.querySelectorAll('.tab').forEach(function (btn) {
@@ -1253,6 +1361,10 @@
     });
 
     function loadAllData() {
+      if (!sessionToken) {
+        showLoginView();
+        return;
+      }
       setStatus('Loading schedules from Google Sheets...', 'info');
       google.script.run
         .withSuccessHandler(function (data) {
@@ -1264,18 +1376,22 @@
                 return;
               }
               homeState = home;
+              if (home.context && home.context.role) {
+                sessionRole = home.context.role;
+                sessionStorage.setItem('nsbc_session_role', sessionRole);
+              }
               document.getElementById('status').className = '';
               render();
             })
             .withFailureHandler(function (err) {
-              setStatus('Failed to load Home shifts: ' + (err && err.message ? err.message : err), 'err');
+              handleRpcError(err, 'Failed to load Home shifts: ');
             })
-            .getTeamHomeData(currentIdToken);
+            .getTeamHomeData(sessionToken);
         })
         .withFailureHandler(function (err) {
-          setStatus('Failed to load schedules: ' + (err && err.message ? err.message : err), 'err');
+          handleRpcError(err, 'Failed to load schedules: ');
         })
-        .getScheduleData();
+        .getScheduleData(sessionToken);
     }
 
     loadAllData();

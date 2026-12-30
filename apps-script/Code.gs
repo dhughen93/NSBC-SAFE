@@ -8,7 +8,6 @@ const PROP_KEYS = {
   teamRoster: 'SHEET_ID_TEAM_ROSTER',
   appData: 'SHEET_ID_APP_DATA',
   adminEmails: 'ADMIN_EMAILS',
-  googleClientId: 'GOOGLE_CLIENT_ID',
   githubToken: 'GITHUB_TOKEN',
   githubRepo: 'GITHUB_REPO',
   issueFolderId: 'DRIVE_ISSUE_FOLDER_ID',
@@ -27,7 +26,7 @@ const APP_DATA_TABS = {
 
 /**
  * Serve the NorthStone Safety Team site and schedule editor HTML UI.
- * Runs as the deploying Google account (`USER_DEPLOYING`); visitors authenticate via Google Sign-In.
+ * Runs as the deploying Google account (`USER_DEPLOYING`); visitors authenticate via email OTP.
  */
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -117,54 +116,13 @@ function extractPhoneRoster_(rows, startRowIndex) {
   return { roster: roster, phoneMap: phoneMap };
 }
 
-function getGoogleClientId_() {
-  return String(PropertiesService.getScriptProperties().getProperty(PROP_KEYS.googleClientId) || '').trim();
-}
+const OTP_TTL_SECONDS = 900;
+const OTP_COOLDOWN_SECONDS = 60;
+const SESSION_TTL_SECONDS = 21600;
+const OTP_GENERIC_MESSAGE = 'If that email is on the roster, a code was sent.';
 
-function verifyGoogleIdToken_(idToken) {
-  const token = String(idToken || '').trim();
-  if (!token) return '';
-
-  const clientId = getGoogleClientId_();
-  if (!clientId) {
-    throw new Error('Missing Script Property: ' + PROP_KEYS.googleClientId);
-  }
-
-  const cache = CacheService.getScriptCache();
-  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token);
-  const cacheKey = 'gis_' + Utilities.base64EncodeWebSafe(digest).slice(0, 40);
-  const cached = cache.get(cacheKey);
-  if (cached) {
-    const parsed = JSON.parse(cached);
-    if (parsed.expMs > Date.now()) return parsed.email;
-  }
-
-  const res = UrlFetchApp.fetch(
-    'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token),
-    { muteHttpExceptions: true },
-  );
-  if (res.getResponseCode() !== 200) {
-    throw new Error('Invalid or expired Google Sign-In session. Please sign in again.');
-  }
-
-  const payload = JSON.parse(res.getContentText() || '{}');
-  const verified = payload.email_verified === true || payload.email_verified === 'true';
-  const expMs = Number(payload.exp || 0) * 1000;
-  if (!verified || payload.aud !== clientId || expMs <= Date.now()) {
-    throw new Error('Google Sign-In token failed verification.');
-  }
-
-  const email = String(payload.email || '').trim().toLowerCase();
-  const ttlSec = Math.min(300, Math.max(10, Math.floor((expMs - Date.now()) / 1000)));
-  cache.put(cacheKey, JSON.stringify({ email: email, expMs: expMs }), ttlSec);
-  return email;
-}
-
-function getCurrentUserEmail_(idToken) {
-  if (idToken) {
-    return verifyGoogleIdToken_(idToken);
-  }
-  return String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
+function normalizeEmail_(email) {
+  return String(email || '').trim().toLowerCase();
 }
 
 function getAdminAllowlist_() {
@@ -180,12 +138,154 @@ function isUserAdmin_(email) {
   return getAdminAllowlist_().indexOf(email.toLowerCase()) !== -1;
 }
 
-function requireAdmin_(idToken) {
-  const email = getCurrentUserEmail_(idToken);
-  if (!isUserAdmin_(email)) {
-    throw new Error('Admin access required.');
+function lookupAllowlistUser_(email) {
+  const normalized = normalizeEmail_(email);
+  if (!normalized || normalized.indexOf('@') === -1) return null;
+
+  if (isUserAdmin_(normalized)) {
+    return { email: normalized, role: 'admin' };
   }
-  return email;
+
+  const appDataId = PropertiesService.getScriptProperties().getProperty(PROP_KEYS.appData);
+  if (appDataId && appDataId.trim()) {
+    const members = readTabObjects_('Members');
+    const match = members.find(function (m) {
+      return normalizeEmail_(m.email) === normalized;
+    });
+    if (match) {
+      return { email: normalized, role: 'member' };
+    }
+  }
+
+  const master = readMasterRosterInternal_();
+  if (master.configured) {
+    const rosterMatch = master.members.find(function (m) {
+      return m.email && normalizeEmail_(m.email) === normalized;
+    });
+    if (rosterMatch) {
+      return { email: normalized, role: 'member' };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Request a 6-digit email OTP sign-in code.
+ * Always returns a generic message so valid roster emails are not leaked.
+ *
+ * @param {string} email
+ */
+function requestCode(email) {
+  const normalized = normalizeEmail_(email);
+  if (!normalized || normalized.indexOf('@') === -1) {
+    return { ok: true, message: OTP_GENERIC_MESSAGE };
+  }
+
+  const cache = CacheService.getScriptCache();
+  const rateKey = 'otp_rl_' + normalized;
+  if (cache.get(rateKey)) {
+    return { ok: true, message: OTP_GENERIC_MESSAGE };
+  }
+
+  const user = lookupAllowlistUser_(normalized);
+  if (!user) {
+    return { ok: true, message: OTP_GENERIC_MESSAGE };
+  }
+
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  cache.put(rateKey, '1', OTP_COOLDOWN_SECONDS);
+  cache.put(
+    'otp_' + normalized,
+    JSON.stringify({ email: user.email, role: user.role, code: code }),
+    OTP_TTL_SECONDS,
+  );
+
+  MailApp.sendEmail(
+    user.email,
+    'NSBC Safety Team Sign-In Code',
+    'Your 6-digit sign-in code is: ' + code + '\n\nThis code expires in 15 minutes.',
+  );
+
+  return { ok: true, message: OTP_GENERIC_MESSAGE };
+}
+
+/**
+ * Verify a 6-digit email OTP code and create a 6-hour server-side session.
+ *
+ * @param {string} email
+ * @param {string} code
+ */
+function verifyCode(email, code) {
+  const normalized = normalizeEmail_(email);
+  const submitted = String(code || '').trim();
+  if (!normalized || !/^\d{6}$/.test(submitted)) {
+    return { ok: false, error: 'Invalid or expired code.' };
+  }
+
+  const cache = CacheService.getScriptCache();
+  const otpKey = 'otp_' + normalized;
+  const raw = cache.get(otpKey);
+  if (!raw) {
+    return { ok: false, error: 'Invalid or expired code.' };
+  }
+
+  let entry;
+  try {
+    entry = JSON.parse(raw);
+  } catch (err) {
+    cache.remove(otpKey);
+    return { ok: false, error: 'Invalid or expired code.' };
+  }
+
+  if (!entry || entry.code !== submitted) {
+    return { ok: false, error: 'Invalid or expired code.' };
+  }
+
+  cache.remove(otpKey);
+  const token = Utilities.getUuid();
+  cache.put(
+    'session:' + token,
+    JSON.stringify({ email: entry.email, role: entry.role }),
+    SESSION_TTL_SECONDS,
+  );
+
+  return { ok: true, token: token, email: entry.email, role: entry.role };
+}
+
+/**
+ * Validate a session token from ScriptCache and optionally enforce a required role.
+ *
+ * @param {string} token
+ * @param {string} [requiredRole]
+ */
+function requireSession(token, requiredRole) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) {
+    throw new Error('SESSION_EXPIRED: Please sign in to continue.');
+  }
+
+  const raw = CacheService.getScriptCache().get('session:' + cleanToken);
+  if (!raw) {
+    throw new Error('SESSION_EXPIRED: Your session has expired. Please sign in again.');
+  }
+
+  let session;
+  try {
+    session = JSON.parse(raw);
+  } catch (err) {
+    throw new Error('SESSION_EXPIRED: Invalid session. Please sign in again.');
+  }
+
+  if (!session || !session.email || !session.role) {
+    throw new Error('SESSION_EXPIRED: Invalid session. Please sign in again.');
+  }
+
+  if (requiredRole && session.role !== requiredRole) {
+    throw new Error(requiredRole === 'admin' ? 'Admin access required.' : 'Insufficient permissions.');
+  }
+
+  return { email: session.email, role: session.role };
 }
 
 function withScriptLock_(fn) {
@@ -304,18 +404,14 @@ function deleteTabRow_(tabName, rowNumber) {
 }
 
 /**
- * Return the signed-in user's workspace/GIS identity, admin flag, and mapped member name.
+ * Return the signed-in user's session identity, role, and mapped member name.
  *
- * @param {string} [idToken]
+ * @param {string} token
  */
-function getAppContext(idToken) {
-  let email = '';
-  try {
-    email = getCurrentUserEmail_(idToken);
-  } catch (err) {
-    email = '';
-  }
-  const isAdmin = isUserAdmin_(email);
+function getAppContext(token) {
+  const session = requireSession(token);
+  const email = session.email;
+  const isAdmin = session.role === 'admin';
   const appDataId = PropertiesService.getScriptProperties().getProperty(PROP_KEYS.appData);
   let memberName = '';
   let appDataReady = false;
@@ -323,22 +419,20 @@ function getAppContext(idToken) {
   if (appDataId && appDataId.trim()) {
     ensureAppDataTabs_();
     appDataReady = true;
-    if (email) {
-      const members = readTabObjects_('Members');
-      const match = members.find(function (m) {
-        return String(m.email || '').trim().toLowerCase() === email;
-      });
-      if (match && match.name) {
-        memberName = String(match.name).trim();
-      }
+    const members = readTabObjects_('Members');
+    const match = members.find(function (m) {
+      return normalizeEmail_(m.email) === email;
+    });
+    if (match && match.name) {
+      memberName = String(match.name).trim();
     }
   }
 
-  if (!memberName && email) {
+  if (!memberName) {
     const master = readMasterRosterInternal_();
     if (master.configured) {
       const rosterMatch = master.members.find(function (m) {
-        return m.email && m.email === email;
+        return m.email && normalizeEmail_(m.email) === email;
       });
       if (rosterMatch) memberName = rosterMatch.name;
     }
@@ -346,10 +440,10 @@ function getAppContext(idToken) {
 
   return {
     email: email,
+    role: session.role,
     isAdmin: isAdmin,
     memberName: memberName,
     appDataReady: appDataReady,
-    googleClientId: getGoogleClientId_(),
   };
 }
 
@@ -489,11 +583,11 @@ function getDefaultRoles_() {
 /**
  * Return open shifts, member shifts, announcements, role descriptions, and team roster.
  *
- * @param {string} [idToken]
+ * @param {string} token
  */
-function getTeamHomeData(idToken) {
-  const ctx = getAppContext(idToken);
-  const schedules = getScheduleData();
+function getTeamHomeData(token) {
+  const ctx = getAppContext(token);
+  const schedules = getScheduleDataInternal_();
   const openShifts = ctx.appDataReady
     ? readTabObjects_('OpenShifts').filter(function (s) { return s.status === 'open'; })
     : [];
@@ -591,11 +685,11 @@ function getTeamHomeData(idToken) {
 /**
  * Add or update a member in the Master Team Roster Sheet (admin only).
  *
+ * @param {string} token
  * @param {{ row?: number | null, status?: string, name: string, armed?: string, email?: string }} input
- * @param {string} [idToken]
  */
-function saveRosterMember(input, idToken) {
-  requireAdmin_(idToken);
+function saveRosterMember(token, input) {
+  requireSession(token, 'admin');
   const name = String((input && input.name) || '').trim();
   if (!name) {
     throw new Error('Member name is required.');
@@ -639,11 +733,11 @@ function saveRosterMember(input, idToken) {
 /**
  * Remove a member row from the Master Team Roster Sheet (admin only).
  *
+ * @param {string} token
  * @param {number} rowNum
- * @param {string} [idToken]
  */
-function deleteRosterMember(rowNum, idToken) {
-  requireAdmin_(idToken);
+function deleteRosterMember(token, rowNum) {
+  requireSession(token, 'admin');
   const row = Number(rowNum);
   if (!Number.isInteger(row) || row < 2) {
     throw new Error('Invalid roster row.');
@@ -664,11 +758,11 @@ function deleteRosterMember(rowNum, idToken) {
 /**
  * Create a new announcement (admin only).
  *
+ * @param {string} token
  * @param {{ title: string, body: string, pinned?: boolean }} input
- * @param {string} [idToken]
  */
-function saveAnnouncement(input, idToken) {
-  const adminEmail = requireAdmin_(idToken);
+function saveAnnouncement(token, input) {
+  const adminEmail = requireSession(token, 'admin').email;
   const title = String((input && input.title) || '').trim();
   const body = String((input && input.body) || '').trim();
   if (!title || !body) {
@@ -689,11 +783,11 @@ function saveAnnouncement(input, idToken) {
 /**
  * Toggle pinned state on an announcement (admin only).
  *
+ * @param {string} token
  * @param {string} id
- * @param {string} [idToken]
  */
-function toggleAnnouncementPin(id, idToken) {
-  requireAdmin_(idToken);
+function toggleAnnouncementPin(token, id) {
+  requireSession(token, 'admin');
   return withScriptLock_(function () {
     const row = readTabObjects_('Announcements').find(function (a) { return a.id === id; });
     if (!row) throw new Error('Announcement not found.');
@@ -706,11 +800,11 @@ function toggleAnnouncementPin(id, idToken) {
 /**
  * Delete an announcement by id (admin only).
  *
+ * @param {string} token
  * @param {string} id
- * @param {string} [idToken]
  */
-function deleteAnnouncement(id, idToken) {
-  requireAdmin_(idToken);
+function deleteAnnouncement(token, id) {
+  requireSession(token, 'admin');
   return withScriptLock_(function () {
     const row = readTabObjects_('Announcements').find(function (a) { return a.id === id; });
     if (!row) throw new Error('Announcement not found.');
@@ -722,11 +816,11 @@ function deleteAnnouncement(id, idToken) {
 /**
  * Save or update a role description (admin only).
  *
+ * @param {string} token
  * @param {{ roleKey: string, title: string, summary: string, checklist: string }} input
- * @param {string} [idToken]
  */
-function saveRoleDescription(input, idToken) {
-  requireAdmin_(idToken);
+function saveRoleDescription(token, input) {
+  requireSession(token, 'admin');
   const roleKey = String((input && input.roleKey) || '').trim();
   const title = String((input && input.title) || '').trim();
   if (!roleKey || !title) {
@@ -777,23 +871,23 @@ function clearAssignmentCell_(sheetType, rowNum) {
 /**
  * Release only the selected shift belonging to the signed-in member.
  *
+ * @param {string} token
  * @param {{ sheetType: 'parkingLot' | 'lockUp' | 'platform', row: number }} selection
- * @param {string} [idToken]
  */
-function releaseMyShift(selection, idToken) {
+function releaseMyShift(token, selection) {
   if (!selection || !selection.sheetType || !selection.row) {
     throw new Error('Select a single shift to release.');
   }
 
-  const ctx = getAppContext(idToken);
+  const ctx = getAppContext(token);
   if (!ctx.appDataReady) {
     throw new Error('App data spreadsheet (SHEET_ID_APP_DATA) is not configured.');
   }
   if (!ctx.email || !ctx.memberName) {
-    throw new Error('Your Google account is not mapped in the Members tab.');
+    throw new Error('Your account is not mapped in the Members tab.');
   }
 
-  const schedules = getScheduleData();
+  const schedules = getScheduleDataInternal_();
   const rowNum = Number(selection.row);
   let target = null;
   let dateOrMonth = '';
@@ -851,15 +945,15 @@ function releaseMyShift(selection, idToken) {
 /**
  * Claim an open shift for the signed-in member and update the underlying schedule Sheet.
  *
+ * @param {string} token
  * @param {string} shiftId
- * @param {string} [idToken]
  */
-function claimOpenShift(shiftId, idToken) {
+function claimOpenShift(token, shiftId) {
   if (!shiftId) {
     throw new Error('Missing shiftId.');
   }
 
-  const ctx = getAppContext(idToken);
+  const ctx = getAppContext(token);
   if (!ctx.appDataReady) {
     throw new Error('App data spreadsheet (SHEET_ID_APP_DATA) is not configured.');
   }
@@ -879,7 +973,7 @@ function claimOpenShift(shiftId, idToken) {
       throw new Error('This shift is no longer open.');
     }
 
-    const schedules = getScheduleData();
+    const schedules = getScheduleDataInternal_();
     const roster = schedules.rosters[openRow.sheetType] || [];
     const matchedRoster = roster.find(function (r) { return namesMatch_(r.name, claimerName); });
     const assignedName = matchedRoster ? matchedRoster.name : claimerName;
@@ -904,8 +998,15 @@ function claimOpenShift(shiftId, idToken) {
 
 /**
  * Load all three schedules and their rosters for the UI.
+ *
+ * @param {string} token
  */
-function getScheduleData() {
+function getScheduleData(token) {
+  requireSession(token);
+  return getScheduleDataInternal_();
+}
+
+function getScheduleDataInternal_() {
   const parkingSheet = getSheet_('parkingLot');
   const parkingTz = parkingSheet.getParent().getSpreadsheetTimeZone();
   const parkingRange = parkingSheet.getRange(1, 1, parkingSheet.getLastRow(), 4);
@@ -1018,11 +1119,11 @@ function getScheduleData() {
 /**
  * Save a single assignment change to the confirmed editable cell range (admin only).
  *
+ * @param {string} token
  * @param {{ sheetType: 'parkingLot' | 'lockUp' | 'platform', row: number, name: string, phone?: string }} change
- * @param {string} [idToken]
  */
-function saveAssignment(change, idToken) {
-  const adminEmail = requireAdmin_(idToken);
+function saveAssignment(token, change) {
+  const adminEmail = requireSession(token, 'admin').email;
   const result = writeAssignmentCell_(change);
 
   const appDataId = PropertiesService.getScriptProperties().getProperty(PROP_KEYS.appData);
@@ -1224,14 +1325,11 @@ function uploadIssueAttachment_(attachment) {
  * Create a GitHub issue from a signed-in user's bug report, optionally uploading
  * a single screenshot/PDF (max 10 MB) to Google Drive and linking it in the issue body.
  *
+ * @param {string} token
  * @param {{ title: string, description: string, view?: string, attachment?: { name: string, mimeType: string, base64Data: string } | null }} payload
- * @param {string} [idToken]
  */
-function reportIssue(payload, idToken) {
-  const ctx = getAppContext(idToken);
-  if (!ctx.email) {
-    throw new Error('Please sign in with Google before reporting an issue.');
-  }
+function reportIssue(token, payload) {
+  const ctx = getAppContext(token);
 
   const title = String((payload && payload.title) || '').trim();
   const description = String((payload && payload.description) || '').trim();
@@ -1251,9 +1349,9 @@ function reportIssue(payload, idToken) {
   }
 
   const props = PropertiesService.getScriptProperties();
-  const token = String(props.getProperty(PROP_KEYS.githubToken) || '').trim();
+  const githubToken = String(props.getProperty(PROP_KEYS.githubToken) || '').trim();
   const repo = String(props.getProperty(PROP_KEYS.githubRepo) || '').trim();
-  if (!token) {
+  if (!githubToken) {
     throw new Error('Missing Script Property: ' + PROP_KEYS.githubToken);
   }
   if (!repo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
@@ -1281,7 +1379,7 @@ function reportIssue(payload, idToken) {
     method: 'post',
     contentType: 'application/json',
     headers: {
-      Authorization: 'Bearer ' + token,
+      Authorization: 'Bearer ' + githubToken,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'NSBC-Safety-Team-AppsScript',
