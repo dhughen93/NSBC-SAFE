@@ -11,9 +11,12 @@ NSBC-SAFE manages and announces the NSBC Safety Team schedule. It reads parking-
 
 - Reads schedules from local `.xlsx`/`.csv` files or live Google Sheets.
 - Sends schedule summaries to a GroupMe bot, or prints them in dry-run mode.
-- Provides a web-based schedule editor with Google sign-in and admin permissions.
+- Provides a web-based schedule editor with roster-verified email sign-in and admin permissions.
 - Supports Home and My Shifts, open-shift claiming/releasing, announcements, role descriptions, and a searchable team roster.
 - Keeps master roster names synchronized with the schedule editor; phone numbers are not shown in the web interface.
+- Blocks schedule interactions behind a loading overlay while Sheet data loads or updates.
+- Preserves Lockup assignments in editable rows 1-24 and keeps released Lockup shifts visible for claim/release workflows.
+- Lets signed-in users report issues to GitHub, with optional screenshot/PDF attachments uploaded through Google Drive.
 
 ## Requirements
 
@@ -116,6 +119,7 @@ The Google Apps Script web app provides a visual schedule interface without runn
 - Announcements and role descriptions.
 - A synchronized team roster.
 - Admin-only schedule and roster editing.
-- Google Sign-In for identifying users and enforcing admin access.
+- Roster-verified email sign-in with a six-digit, 15-minute OTP and a six-hour server-side session.
+- Admin-only schedule and roster editing guarded by server-side authorization.
 
-Detailed deployment, script properties, and Google OAuth setup are documented in [apps-script/README.md](apps-script/README.md). No server process is required; the web app runs as a Google Apps Script web deployment.
+Detailed deployment, OTP sign-in, Script Properties, and issue-report setup are documented in [apps-script/README.md](apps-script/README.md). No server process is required; the web app runs as a Google Apps Script web deployment.
