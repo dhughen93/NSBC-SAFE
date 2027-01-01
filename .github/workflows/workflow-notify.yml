@@ -2,7 +2,7 @@ name: Safety Schedule Notification
 
 on:
   schedule:
-    # Runs at 8:07 AM Central Time (CST/CDT) on Sundays and Wednesdays
+    # Runs at 6:07 AM Central Time (CST/CDT) on Sundays and Wednesdays
     - cron: '7 6 * * 0,3'
       timezone: 'America/Chicago'
   workflow_dispatch:
