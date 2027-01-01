@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
   <base target="_top">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,13 +22,18 @@
       --err-bg: #ffebe9;
       --err-text: #82071e;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
     }
+
     header {
       background: var(--nav-bg);
       color: #ffffff;
@@ -38,9 +44,28 @@
       justify-content: space-between;
       gap: 12px;
     }
-    .brand-title { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: 0.01em; }
-    .brand-sub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; opacity: 0.85; margin-top: 2px; }
-    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .brand-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: 0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .tab {
       border: 1px solid transparent;
       background: transparent;
@@ -51,13 +76,18 @@
       font-size: 14px;
       font-weight: 500;
     }
-    .tab:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .tab:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
     .tab.active {
       color: var(--teal);
       background: rgba(255, 255, 255, 0.12);
       border-color: rgba(52, 195, 181, 0.45);
       font-weight: 600;
     }
+
     .hero-banner {
       background: var(--hero-bg);
       color: #ffffff;
@@ -65,12 +95,14 @@
       padding: 22px 20px;
       border-bottom: 5px solid var(--teal);
     }
+
     .hero-banner h2 {
       margin: 0;
       font-size: 28px;
       font-weight: 700;
       letter-spacing: 0.01em;
     }
+
     .auth-bar {
       background: #ffffff;
       border-bottom: 1px solid var(--border);
@@ -81,6 +113,7 @@
       justify-content: space-between;
       gap: 10px;
     }
+
     #status {
       margin: 12px 20px 0;
       padding: 10px 14px;
@@ -88,9 +121,25 @@
       font-size: 14px;
       display: none;
     }
-    #status.ok { display: block; background: var(--ok-bg); color: var(--ok-text); }
-    #status.err { display: block; background: var(--err-bg); color: var(--err-text); }
-    #status.info { display: block; background: var(--accent-soft); color: var(--accent); }
+
+    #status.ok {
+      display: block;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    #status.err {
+      display: block;
+      background: var(--err-bg);
+      color: var(--err-text);
+    }
+
+    #status.info {
+      display: block;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
     .layout {
       display: grid;
       grid-template-columns: 260px 1fr;
@@ -100,18 +149,38 @@
       max-width: 1120px;
       margin: 0 auto;
     }
-    .layout.readonly { grid-template-columns: 1fr; }
-    @media (max-width: 720px) {
-      .layout { grid-template-columns: 1fr; }
+
+    .layout.readonly {
+      grid-template-columns: 1fr;
     }
+
+    @media (max-width: 720px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 14px;
     }
-    .panel h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .roster { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .panel h2 {
+      font-size: 14px;
+      margin: 0 0 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .roster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .chip {
       padding: 6px 10px;
       border: 1px solid var(--border);
@@ -121,12 +190,18 @@
       cursor: grab;
       user-select: none;
     }
+
     .chip.selected {
       background: var(--accent);
       color: #fff;
       border-color: var(--accent);
     }
-    .shifts { display: grid; gap: 10px; }
+
+    .shifts {
+      display: grid;
+      gap: 10px;
+    }
+
     .shift-card {
       display: flex;
       flex-wrap: wrap;
@@ -139,11 +214,19 @@
       background: var(--card);
       transition: background 0.15s, border-color 0.15s;
     }
+
     .shift-card.drag-over {
       border-color: var(--accent);
       background: var(--accent-soft);
     }
-    .shift-meta { display: flex; align-items: center; gap: 8px; min-width: 170px; }
+
+    .shift-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 170px;
+    }
+
     .badge {
       font-size: 12px;
       padding: 2px 7px;
@@ -152,6 +235,7 @@
       border: 1px solid var(--border);
       color: var(--muted);
     }
+
     .assignee {
       font-weight: 600;
       padding: 4px 10px;
@@ -161,18 +245,29 @@
       text-align: center;
       cursor: pointer;
     }
+
     .assignee.readonly {
       border: 1px solid transparent;
       cursor: default;
       text-align: left;
     }
+
     .cal-link {
       font-size: 13px;
       color: var(--accent);
       text-decoration: none;
     }
-    .cal-link:hover { text-decoration: underline; }
-    .hint { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+
+    .cal-link:hover {
+      text-decoration: underline;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+
     .btn {
       border: 1px solid var(--border);
       background: var(--card);
@@ -181,12 +276,18 @@
       font-size: 13px;
       cursor: pointer;
     }
+
     .btn.primary {
       background: var(--accent);
       color: #fff;
       border-color: var(--accent);
     }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     .home-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -196,16 +297,55 @@
       max-width: 1120px;
       margin: 0 auto;
     }
+
     @media (max-width: 820px) {
-      .home-grid { grid-template-columns: 1fr; }
+      .home-grid {
+        grid-template-columns: 1fr;
+      }
     }
-    .hidden { display: none !important; }
-    .user-meta { font-size: 13px; color: var(--muted); }
-    .full-span { grid-column: 1 / -1; }
-    .stack { display: grid; gap: 10px; }
-    .field { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 13px; background: #fff; }
-    textarea.field { min-height: 84px; resize: vertical; line-height: 1.45; }
-    .field-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .user-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .full-span {
+      grid-column: 1 / -1;
+    }
+
+    .stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .field {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 13px;
+      background: #fff;
+    }
+
+    textarea.field {
+      min-height: 84px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
     .edit-box {
       margin-top: 12px;
       padding: 14px;
@@ -215,18 +355,73 @@
       display: grid;
       gap: 10px;
     }
-    .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .pin-badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .single-view { padding: 16px 24px 32px; display: grid; gap: 16px; max-width: 1120px; margin: 0 auto; }
-    .roster-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .roster-table th, .roster-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-    .roster-table th { color: var(--muted); font-weight: 600; }
-    .icon { width: 14px; height: 14px; vertical-align: -2px; flex-shrink: 0; }
-    .tab, .btn, .cal-link { display: inline-flex; align-items: center; gap: 6px; }
-    .tab:focus-visible, .btn:focus-visible, .field:focus-visible, .cal-link:focus-visible, .assignee:focus-visible {
+
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pin-badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .single-view {
+      padding: 16px 24px 32px;
+      display: grid;
+      gap: 16px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .roster-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .roster-table th,
+    .roster-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .roster-table th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .icon {
+      width: 14px;
+      height: 14px;
+      vertical-align: -2px;
+      flex-shrink: 0;
+    }
+
+    .tab,
+    .btn,
+    .cal-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tab:focus-visible,
+    .btn:focus-visible,
+    .field:focus-visible,
+    .cal-link:focus-visible,
+    .assignee:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -237,6 +432,7 @@
       padding: 16px;
       z-index: 1000;
     }
+
     .modal {
       background: var(--card);
       border: 1px solid var(--border);
@@ -246,7 +442,13 @@
       max-width: 520px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
     }
-    .modal h3 { margin: 0 0 12px; font-size: 18px; color: var(--nav-bg); }
+
+    .modal h3 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      color: var(--nav-bg);
+    }
+
     .file-preview {
       font-size: 12px;
       color: var(--muted);
@@ -255,15 +457,117 @@
       gap: 8px;
       margin-top: 6px;
     }
-    #status a { color: inherit; font-weight: 600; text-decoration: underline; }
+
+    #status a {
+      color: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
     .login-wrap {
       max-width: 420px;
       margin: 28px auto;
       padding: 0 16px;
     }
-    .login-wrap h2 { font-size: 16px; color: var(--nav-bg); text-transform: none; letter-spacing: 0; margin: 0 0 8px; }
+
+    .login-wrap h2 {
+      font-size: 16px;
+      color: var(--nav-bg);
+      text-transform: none;
+      letter-spacing: 0;
+      margin: 0 0 8px;
+    }
+
+    .my-shift-group {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      overflow: hidden;
+    }
+
+    .my-shift-summary {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+      background: var(--bg);
+    }
+
+    .my-shift-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .my-shift-summary::before {
+      content: '▸';
+      font-size: 12px;
+      color: var(--muted);
+      transition: transform 0.15s ease;
+    }
+
+    .my-shift-group[open] .my-shift-summary::before {
+      transform: rotate(90deg);
+    }
+
+    .my-shift-summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .my-shift-count {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* Hide the count when expanded */
+    .my-shift-group[open] .my-shift-count {
+      display: none;
+    }
+
+    .my-shift-list {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .loading-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(1px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 2000;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      border-top-color: var(--teal);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
   </style>
 </head>
+
 <body>
   <header>
     <div>
@@ -272,18 +576,27 @@
     </div>
     <nav class="tabs" aria-label="Team site sections">
       <button class="tab active" data-tab="home">
-        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8.354 1.146a.5.5 0 0 0-.708 0l-6 6-.708.708.708.708L2 8.207V14.5a.5.5 0 0 0 .5.5h3.5v-4h4v4h3.5a.5.5 0 0 0 .5-.5V8.207l.354.355.708-.708-.708-.708-6-6Z"/></svg>
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path
+            d="M8.354 1.146a.5.5 0 0 0-.708 0l-6 6-.708.708.708.708L2 8.207V14.5a.5.5 0 0 0 .5.5h3.5v-4h4v4h3.5a.5.5 0 0 0 .5-.5V8.207l.354.355.708-.708-.708-.708-6-6Z" />
+        </svg>
         Home &amp; My Shifts
       </button>
       <button class="tab" data-tab="parkingLot">Parking Lot</button>
       <button class="tab" data-tab="lockUp">Lockup</button>
       <button class="tab" data-tab="platform">Platform</button>
       <button class="tab" data-tab="roles">
-        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.5A1.5 1.5 0 0 1 6.5 2h3A1.5 1.5 0 0 1 11 3.5V4h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2v-.5Zm1 0V4h4v-.5a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5Z"/></svg>
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path
+            d="M5 3.5A1.5 1.5 0 0 1 6.5 2h3A1.5 1.5 0 0 1 11 3.5V4h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2v-.5Zm1 0V4h4v-.5a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5Z" />
+        </svg>
         Roles
       </button>
       <button class="tab" data-tab="teamRoster">
-        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-4 6c0-2 2-3.5 4-3.5s4 1.5 4 3.5v1H2v-1Zm9.5-5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm1.5 2c1.4.4 2 1.4 2 2.5v1h-3v-1c0-.9-.3-1.8-.9-2.4.6-.1 1.2-.1 1.9-.1Z"/></svg>
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path
+            d="M6 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-4 6c0-2 2-3.5 4-3.5s4 1.5 4 3.5v1H2v-1Zm9.5-5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm1.5 2c1.4.4 2 1.4 2 2.5v1h-3v-1c0-.9-.3-1.8-.9-2.4.6-.1 1.2-.1 1.9-.1Z" />
+        </svg>
         Team Roster
       </button>
     </nav>
@@ -297,7 +610,10 @@
     <div id="user-meta" class="user-meta"></div>
     <div class="row-actions">
       <button id="report-issue-btn" class="btn hidden" type="button">
-        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-3.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4.5Zm0 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>
+        <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path
+            d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-3.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4.5Zm0 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" />
+        </svg>
         Report Issue
       </button>
       <button id="sign-out-btn" class="btn hidden" type="button">Sign out</button>
@@ -319,7 +635,8 @@
       <form id="otp-code-form" class="stack hidden">
         <div>
           <label class="field-label" for="otp-code">6-digit code</label>
-          <input id="otp-code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+          <input id="otp-code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code"
+            pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
         </div>
         <div class="row-actions">
           <button id="otp-verify-btn" class="btn primary" type="submit">Verify &amp; Sign in</button>
@@ -335,18 +652,22 @@
       <form id="issue-form" class="stack">
         <div>
           <label class="field-label" for="issue-title">Title</label>
-          <input id="issue-title" class="field" type="text" maxlength="200" placeholder="Short summary of the issue" required>
+          <input id="issue-title" class="field" type="text" maxlength="200" placeholder="Short summary of the issue"
+            required>
         </div>
         <div>
           <label class="field-label" for="issue-desc">Description</label>
-          <textarea id="issue-desc" class="field" rows="4" maxlength="10000" placeholder="What happened, and what did you expect?" required></textarea>
+          <textarea id="issue-desc" class="field" rows="4" maxlength="10000"
+            placeholder="What happened, and what did you expect?" required></textarea>
         </div>
         <div>
           <label class="field-label" for="issue-file">Screenshot or PDF (optional, 1 file, max 10 MB)</label>
-          <input id="issue-file" class="field" type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf">
+          <input id="issue-file" class="field" type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp,application/pdf">
           <div id="issue-file-preview" class="file-preview hidden">
             <span id="issue-file-name"></span>
-            <button id="issue-file-clear" class="btn" type="button" style="padding:2px 8px; font-size:12px;">Remove</button>
+            <button id="issue-file-clear" class="btn" type="button"
+              style="padding:2px 8px; font-size:12px;">Remove</button>
           </div>
         </div>
         <div id="issue-error" class="hint hidden" style="color:var(--err-text); margin:0;"></div>
@@ -358,13 +679,19 @@
     </div>
   </div>
 
+  <div id="loading-backdrop" class="loading-backdrop hidden" role="alertdialog" aria-live="assertive" aria-busy="true"
+    aria-label="Loading schedules">
+    <div class="spinner" aria-hidden="true"></div>
+    <div id="loading-text">Loading schedules...</div>
+  </div>
   <div id="status" role="status" aria-live="polite"></div>
 
   <main id="home-view" class="home-grid">
     <section class="panel full-span">
       <h2>Announcements</h2>
       <div id="announcements-list" class="stack"></div>
-      <form id="announcement-form" class="stack hidden" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+      <form id="announcement-form" class="stack hidden"
+        style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
         <input id="ann-title" class="field" type="text" placeholder="Announcement title" required>
         <textarea id="ann-body" class="field" rows="2" placeholder="Announcement message..." required></textarea>
         <div class="row-actions">
@@ -398,7 +725,8 @@
     <section class="panel">
       <h2>Team Roster</h2>
       <div class="row-actions" style="justify-content:space-between; margin-bottom:12px;">
-        <input id="roster-search" class="field" type="search" aria-label="Filter team roster by status, name, or email" placeholder="Filter by status, name, or email..." style="max-width:340px;">
+        <input id="roster-search" class="field" type="search" aria-label="Filter team roster by status, name, or email"
+          placeholder="Filter by status, name, or email..." style="max-width:340px;">
         <button id="add-roster-btn" class="btn primary hidden" type="button">+ Add Member</button>
       </div>
       <form id="roster-form" class="edit-box hidden" style="margin-bottom:14px;">
@@ -424,7 +752,12 @@
       </form>
       <table class="roster-table">
         <thead>
-          <tr><th>Status</th><th>Name</th><th>Email</th><th id="roster-actions-th" class="hidden">Actions</th></tr>
+          <tr>
+            <th>Status</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th id="roster-actions-th" class="hidden">Actions</th>
+          </tr>
         </thead>
         <tbody id="team-roster-body"></tbody>
       </table>
@@ -441,7 +774,8 @@
     <section class="panel">
       <div class="row-actions" style="justify-content:space-between; margin-bottom:10px;">
         <h2 id="shifts-title" style="margin:0;">Parking Lot Shifts</h2>
-        <span id="readonly-hint" class="hint hidden" style="margin:0;">View only &mdash; Admins can edit schedules</span>
+        <span id="readonly-hint" class="hint hidden" style="margin:0;">View only &mdash; Admins can edit
+          schedules</span>
       </div>
       <div id="shifts" class="shifts"></div>
     </section>
@@ -466,6 +800,31 @@
     let sessionToken = sessionStorage.getItem('nsbc_session_token') || '';
     let sessionRole = sessionStorage.getItem('nsbc_session_role') || '';
     let pendingOtpEmail = '';
+
+    let loadingDepth = 0;
+
+    function setPageInteractive_(enabled) {
+      ['header', '.auth-bar', '#login-view', '#home-view', '#roles-view', '#team-roster-view', '#editor-view', '#issue-modal-backdrop']
+        .forEach(function (selector) {
+          const el = document.querySelector(selector);
+          if (el) el.inert = !enabled;
+        });
+    }
+
+    function beginLoading(message) {
+      loadingDepth += 1;
+      document.getElementById('loading-text').textContent = message || 'Loading schedules...';
+      document.getElementById('loading-backdrop').classList.remove('hidden');
+      setPageInteractive_(false);
+    }
+
+    function endLoading() {
+      loadingDepth = Math.max(0, loadingDepth - 1);
+      if (loadingDepth === 0) {
+        document.getElementById('loading-backdrop').classList.add('hidden');
+        setPageInteractive_(true);
+      }
+    }
 
     function isAdminRole() {
       return sessionRole === 'admin';
@@ -896,78 +1255,93 @@
       } else if (!homeState.myShifts.length) {
         myEl.innerHTML = '<p class="hint">No upcoming shifts found for ' + ctx.memberName + '.</p>';
       } else {
-        homeState.myShifts.forEach(function (shift) {
-          const card = document.createElement('div');
-          card.className = 'shift-card';
+        const groups = [
+          { key: 'parkingLot', label: ROLE_LABELS.parkingLot },
+          { key: 'lockUp', label: ROLE_LABELS.lockUp },
+          { key: 'platform', label: ROLE_LABELS.platform },
+        ];
 
-          const info = document.createElement('div');
-          const label = document.createElement('strong');
-          label.textContent = formatShiftLabel(shift.sheetType, shift.dateOrMonth, shift.time);
-          info.appendChild(label);
-
-          const actions = document.createElement('div');
-          actions.style.display = 'flex';
-          actions.style.alignItems = 'center';
-          actions.style.gap = '10px';
-
-          const calLink = document.createElement('a');
-          calLink.className = 'cal-link';
-          calLink.href = buildCalendarUrl(shift, shift.sheetType);
-          calLink.target = '_blank';
-          calLink.rel = 'noopener noreferrer';
-          calLink.textContent = '+ Add to Calendar';
-
-          const releaseBtn = document.createElement('button');
-          releaseBtn.className = 'btn';
-          releaseBtn.textContent = shift.isOpen ? 'Open for Pickup' : 'Release Shift';
-          releaseBtn.disabled = Boolean(shift.isOpen);
-          releaseBtn.addEventListener('click', function () {
-            releaseBtn.disabled = true;
-            setStatus('Releasing selected shift...', 'info');
-            google.script.run
-              .withSuccessHandler(function () {
-                setStatus('Shift released to Open Shifts.', 'ok');
-                loadAllData();
-              })
-              .withFailureHandler(function (err) {
-                releaseBtn.disabled = false;
-                handleRpcError(err, 'Release failed: ');
-              })
-              .releaseMyShift(sessionToken, { sheetType: shift.sheetType, row: shift.row });
+        groups.forEach(function (group) {
+          const shifts = homeState.myShifts.filter(function (s) {
+            return s.sheetType === group.key;
           });
 
-          actions.appendChild(calLink);
-          actions.appendChild(releaseBtn);
-          card.appendChild(info);
-          card.appendChild(actions);
-          myEl.appendChild(card);
+          const details = document.createElement('details');
+          details.className = 'my-shift-group';
+
+          const summary = document.createElement('summary');
+          summary.className = 'my-shift-summary';
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = group.label;
+          const countSpan = document.createElement('span');
+          countSpan.className = 'my-shift-count';
+          countSpan.textContent = '(' + shifts.length + ')';
+          summary.appendChild(titleSpan);
+          summary.appendChild(countSpan);
+
+          const list = document.createElement('div');
+          list.className = 'my-shift-list';
+
+          if (!shifts.length) {
+            const empty = document.createElement('p');
+            empty.className = 'hint';
+            empty.style.margin = '0';
+            empty.textContent = 'No shifts assigned.';
+            list.appendChild(empty);
+          } else {
+            shifts.forEach(function (shift) {
+              const card = document.createElement('div');
+              card.className = 'shift-card';
+
+              const info = document.createElement('div');
+              const label = document.createElement('strong');
+              label.textContent = formatShiftLabel(shift.sheetType, shift.dateOrMonth, shift.time);
+              info.appendChild(label);
+
+              const actions = document.createElement('div');
+              actions.style.display = 'flex';
+              actions.style.alignItems = 'center';
+              actions.style.gap = '10px';
+
+              const calLink = document.createElement('a');
+              calLink.className = 'cal-link';
+              calLink.href = buildCalendarUrl(shift, shift.sheetType);
+              calLink.target = '_blank';
+              calLink.rel = 'noopener noreferrer';
+              calLink.textContent = '+ Add to Calendar';
+
+              const releaseBtn = document.createElement('button');
+              releaseBtn.className = 'btn';
+              releaseBtn.textContent = shift.isOpen ? 'Open for Pickup' : 'Release Shift';
+              releaseBtn.disabled = Boolean(shift.isOpen);
+              releaseBtn.addEventListener('click', function () {
+                releaseBtn.disabled = true;
+                setStatus('Releasing selected shift...', 'info');
+                google.script.run
+                  .withSuccessHandler(function () {
+                    setStatus('Shift released to Open Shifts.', 'ok');
+                    loadAllData();
+                  })
+                  .withFailureHandler(function (err) {
+                    releaseBtn.disabled = false;
+                    handleRpcError(err, 'Release failed: ');
+                  })
+                  .releaseMyShift(sessionToken, { sheetType: shift.sheetType, row: shift.row });
+              });
+
+              actions.appendChild(calLink);
+              actions.appendChild(releaseBtn);
+              card.appendChild(info);
+              card.appendChild(actions);
+              list.appendChild(card);
+            });
+          }
+
+          details.appendChild(summary);
+          details.appendChild(list);
+          myEl.appendChild(details);
         });
       }
-    }
-
-    function renderRoster() {
-      const container = document.getElementById('roster');
-      container.innerHTML = '';
-      const members = state.rosters[activeTab] || [];
-
-      members.forEach(function (member) {
-        const chip = document.createElement('div');
-        chip.className = 'chip' + (selectedMember && selectedMember.name === member.name ? ' selected' : '');
-        chip.textContent = member.name;
-        chip.draggable = true;
-
-        chip.addEventListener('dragstart', function (e) {
-          selectedMember = member;
-          e.dataTransfer.setData('text/plain', JSON.stringify(member));
-        });
-
-        chip.addEventListener('click', function () {
-          selectedMember = selectedMember && selectedMember.name === member.name ? null : member;
-          renderRoster();
-        });
-
-        container.appendChild(chip);
-      });
     }
 
     function assignMember(item, member) {
@@ -1360,17 +1734,21 @@
       });
     });
 
-    function loadAllData() {
+    function loadAllData(loadingMessage) {
       if (!sessionToken) {
         showLoginView();
         return;
       }
-      setStatus('Loading schedules from Google Sheets...', 'info');
+      const msg = loadingMessage || 'Loading schedules from Google Sheets...';
+      setStatus(msg, 'info');
+      beginLoading(msg);
+
       google.script.run
         .withSuccessHandler(function (data) {
           state = data;
           google.script.run
             .withSuccessHandler(function (home) {
+              endLoading();
               if (!home) {
                 setStatus('Failed to load Home data (empty response).', 'err');
                 return;
@@ -1384,11 +1762,13 @@
               render();
             })
             .withFailureHandler(function (err) {
+              endLoading();
               handleRpcError(err, 'Failed to load Home shifts: ');
             })
             .getTeamHomeData(sessionToken);
         })
         .withFailureHandler(function (err) {
+          endLoading();
           handleRpcError(err, 'Failed to load schedules: ');
         })
         .getScheduleData(sessionToken);
@@ -1397,4 +1777,5 @@
     loadAllData();
   </script>
 </body>
+
 </html>
