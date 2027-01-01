@@ -1045,14 +1045,21 @@ function getScheduleDataInternal_() {
   const lockUpRef = extractPhoneRoster_(lockUpRows, 1);
   const lockUp = [];
   let currentMonth = null;
+  let monthEntryCount = 0;
 
   for (let i = 0; i < lockUpRows.length; i += 1) {
+    const sectionMarker = normalizeNameKey_(lockUpRows[i][3]);
+    if (sectionMarker === 'notes' || sectionMarker === 'notes:') break;
+
     const parsedMonth = parseMonthIndex_(lockUpRows[i][0]);
-    if (parsedMonth !== null) currentMonth = parsedMonth;
+    if (parsedMonth !== null) {
+      currentMonth = parsedMonth;
+      monthEntryCount = 0;
+    }
     if (currentMonth === null) continue;
 
     const name = lockUpRows[i][1] != null ? String(lockUpRows[i][1]).trim() : '';
-    if (!name) continue;
+    if (!name && monthEntryCount >= 2) continue;
 
     lockUp.push({
       row: i + 1,
@@ -1060,6 +1067,7 @@ function getScheduleDataInternal_() {
       year: scheduleYear,
       name: name,
     });
+    monthEntryCount += 1;
   }
 
   const platformSheet = getSheet_('platform');
