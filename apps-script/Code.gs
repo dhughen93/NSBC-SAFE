@@ -1040,26 +1040,21 @@ function getScheduleDataInternal_() {
     });
   }
 
-  const lockUpSheet = getSheet_('lockUp');
+ const lockUpSheet = getSheet_('lockUp');
   const lockUpRows = lockUpSheet.getRange(1, 1, lockUpSheet.getLastRow(), 5).getValues();
   const lockUpRef = extractPhoneRoster_(lockUpRows, 1);
   const lockUp = [];
   let currentMonth = null;
-  let monthEntryCount = 0;
+  const maxLockUpRows = Math.min(lockUpRows.length, 24);
 
-  for (let i = 0; i < lockUpRows.length; i += 1) {
-    const sectionMarker = normalizeNameKey_(lockUpRows[i][3]);
-    if (sectionMarker === 'notes' || sectionMarker === 'notes:') break;
-
+  for (let i = 0; i < maxLockUpRows; i += 1) {
     const parsedMonth = parseMonthIndex_(lockUpRows[i][0]);
     if (parsedMonth !== null) {
       currentMonth = parsedMonth;
-      monthEntryCount = 0;
     }
     if (currentMonth === null) continue;
 
     const name = lockUpRows[i][1] != null ? String(lockUpRows[i][1]).trim() : '';
-    if (!name && monthEntryCount >= 2) continue;
 
     lockUp.push({
       row: i + 1,
@@ -1067,7 +1062,6 @@ function getScheduleDataInternal_() {
       year: scheduleYear,
       name: name,
     });
-    monthEntryCount += 1;
   }
 
   const platformSheet = getSheet_('platform');
@@ -1212,25 +1206,13 @@ function writeAssignmentCell_(change) {
 
   if (change.sheetType === 'lockUp') {
     const lastRow = sheet.getLastRow();
-    if (!Number.isInteger(rowNum) || rowNum < 1 || rowNum > lastRow) {
-      throw new Error('Row ' + rowNum + ' is outside the Lockup sheet.');
-    }
-
-    let lastLockUpRow = lastRow;
-    const markers = sheet.getRange(1, 4, lastRow, 1).getValues();
-    for (let i = 0; i < markers.length; i += 1) {
-      const sectionMarker = normalizeNameKey_(markers[i][0]);
-      if (sectionMarker === 'notes' || sectionMarker === 'notes:') {
-        lastLockUpRow = i;
-        break;
-      }
-    }
-    if (rowNum > lastLockUpRow) {
-      throw new Error('Row ' + rowNum + ' is outside the Lockup assignment range.');
+    const maxLockUpRow = Math.min(lastRow, 24);
+    if (!Number.isInteger(rowNum) || rowNum < 1 || rowNum > maxLockUpRow) {
+      throw new Error('Row ' + rowNum + ' is outside the Lockup assignment range (1-24).');
     }
 
     let lockUpMonth = null;
-    const monthValues = sheet.getRange(1, 1, lastRow, 1).getValues();
+    const monthValues = sheet.getRange(1, 1, maxLockUpRow, 1).getValues();
     for (let monthRow = rowNum - 1; monthRow >= 0; monthRow -= 1) {
       const parsedMonth = parseMonthIndex_(monthValues[monthRow][0]);
       if (parsedMonth !== null) {
