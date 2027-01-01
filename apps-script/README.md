@@ -1,56 +1,73 @@
 # NSBC Safety Team Site & Schedule Editor (Google Apps Script)
 
-A serverless team site and drag-and-drop schedule editor hosted on Google Apps Script. The Web App runs under the deployer's Google account (`executeAs: "USER_DEPLOYING"`), so team members do **not** need Editor (or Viewer) permissions on the Google Sheets—only the deployer account needs Sheet access, and users sign in via **Sign in with Google** (Google Identity Services) for verified identity.
+A serverless team site and schedule editor hosted on Google Apps Script. The Web App runs under the deployer's Google account (`executeAs: "USER_DEPLOYING"`), so team members do **not** need Editor or Viewer permissions on the Google Sheets—only the deployer account needs Sheet access.
+
+Sign-in uses an emailed six-digit OTP instead of browser OAuth identity. An email is accepted only when it appears in the configured Master Team Roster or App-Data `Members` tab. Codes expire after 15 minutes, are rate-limited for 60 seconds, and successful verification creates a six-hour server-side session.
 
 ## Setup & Deployment
 
 1. **Create the App-Data Spreadsheet**
-   - Create a new Google Sheet (e.g., *NSBC Safety App Data*) and copy its Spreadsheet ID from the URL.
-   - Make sure the **deployer's Google account** has **Editor** access to this Sheet and to the three schedule Sheets (team members do not need Sheet permissions).
-   - On first load, the app automatically creates four tabs: `OpenShifts`, `Announcements`, `Roles`, and `Members`.
-   - In the `Members` tab, add rows mapping each member's Google `email` (Col A) to their `name` (Col B) so **My Shifts** can match their assignments.
+   - Create a Google Sheet (for example, *NSBC Safety App Data*) and copy its Spreadsheet ID from the URL.
+   - Make sure the deployer's Google account has Editor access to this Sheet and to the three schedule Sheets. Team members do not need Sheet permissions.
+   - On first load, the app automatically creates `OpenShifts`, `Announcements`, `Roles`, and `Members`.
+   - The `Members` tab stores optional email-to-name mappings. The Master Team Roster takes precedence when configured.
 
-2. **Create a Google Sign-In OAuth Client ID**
-   - In [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application**.
-   - Under **Authorized JavaScript origins**, add `https://script.google.com` (and if your browser console shows a `https://n-...-script.googleusercontent.com` sandbox origin when rendering the Sign-In button, add that origin as well).
-   - Copy the **Client ID** (looks like `...apps.googleusercontent.com`).
+2. **Open the Apps Script Project**
+   - Go to [script.google.com](https://script.google.com) and open an existing project or create a new project.
 
-3. **Open the Apps Script Project**
-   - Go to [script.google.com](https://script.google.com) and open your existing project (or click **New project** if setting up from scratch).
+3. **Add the Files**
+   - Replace `Code.gs` with [Code.gs](./Code.gs).
+   - Add an HTML file named `Index` and paste [Index.html](./Index.html).
+   - In Project Settings, enable **Show "appsscript.json" manifest file in editor**, then replace `appsscript.json` with [appsscript.json](./appsscript.json).
 
-4. **Add the Files**
-   - Replace the contents of `Code.gs` with [Code.gs](./Code.gs).
-   - Click **+** next to Files → **HTML**, name it `Index`, and paste [Index.html](./Index.html).
-   - In **Project Settings**, check **Show "appsscript.json" manifest file in editor**, then open `appsscript.json` and paste [appsscript.json](./appsscript.json).
+4. **Set Script Properties**
+   - Open **Project Settings → Script Properties** and add:
+     - `SHEET_ID_PARKING_LOT` — Parking Lot Assignments Sheet ID
+     - `SHEET_ID_LOCK_UP` — Lock Up Rotation Sheet ID
+     - `SHEET_ID_PLATFORM` — Platform Assignments Sheet ID
+     - `SHEET_ID_TEAM_ROSTER` — Master Team Roster Sheet ID (`Status`, `Name`, `Email`; `Armed` and `Phone` remain on the Sheet and are not shown publicly)
+     - `SHEET_ID_APP_DATA` — NSBC Safety App Data Sheet ID
+     - `ADMIN_EMAILS` — comma-separated admin email addresses
+     - `GITHUB_TOKEN` — fine-grained GitHub PAT scoped to this repository with **Issues: Read and write**
+     - `GITHUB_REPO` — repository slug in `owner/repo` format
+     - Do not set `DRIVE_ISSUE_FOLDER_ID` manually. The script creates `NSBC Safety Issue Screenshots` in Drive on the first attachment upload and stores the folder ID automatically.
 
-5. **Set Script Properties**
-   - Open **Project Settings → Script Properties → Add script property** and add:
-     - `SHEET_ID_PARKING_LOT` — ID from *2027 Parking Lot Assignments*
-     - `SHEET_ID_LOCK_UP` — ID from *2027 Lock Up Rotation*
-     - `SHEET_ID_PLATFORM` — ID from *2027 Platform Assignments*
-     - `SHEET_ID_TEAM_ROSTER` — ID from your *Master Team Roster* Sheet (`Status`, `Name`, `Email`; `Armed` and `Phone` remain on the sheet only and are never displayed on the site)
-     - `SHEET_ID_APP_DATA` — ID from your *NSBC Safety App Data* Sheet
-     - `ADMIN_EMAILS` — comma-separated list of admin email addresses (for announcements, role descriptions, team roster edits, and drag-and-drop schedule editing)
-     - `GOOGLE_CLIENT_ID` — your OAuth 2.0 Web Client ID from step 2
-     - `GITHUB_TOKEN` — fine-grained GitHub Personal Access Token scoped to `NSBC-SAFE` with **Issues: Read and write**
-     - `GITHUB_REPO` — repository slug in `owner/repo` format (e.g. `your-user/NSBC-SAFE`)
-     - *(Do **not** add `DRIVE_ISSUE_FOLDER_ID` manually—on the first screenshot upload, the script creates **`NSBC Safety Issue Screenshots`** in Drive and saves `DRIVE_ISSUE_FOLDER_ID` automatically so it works with `drive.file` scope.)*
-
-6. **Update Existing Web App Deployment**
+5. **Update the Web App Deployment**
    - Click **Deploy → Manage deployments**.
-   - Select your existing Web App deployment and click **Edit** (pencil icon).
-   - Under **Version**, choose **New version** (with **Execute as:** `Me` and **Who has access:** `Anyone with Google account` or your Google Workspace domain).
-   - Click **Deploy** so the existing Web App URL stays unchanged for your team.
-   - *(If deploying for the first time, use **Deploy → New deployment → Web app** with those same settings.)*
+   - Select the existing Web App and click **Edit**.
+   - Choose **New version**, set **Execute as** to `Me`, and set **Who has access** to `Anyone`.
+   - Deploy to preserve the existing team URL.
+   - For a first deployment, use **Deploy → New deployment → Web app** with those same settings.
+
+## Features
+
+- **Email OTP sign-in:** roster users enter their email, receive a six-digit code, and receive a six-hour server-side session after verification.
+- **Home and My Shifts:** members see open shifts, upcoming assignments, and Google Calendar links for their shifts.
+- **Open-shift workflow:** members release only their own assignments and claim available shifts; script locks keep Sheet and `OpenShifts` updates coordinated.
+- **Schedule editor:** admins drag or tap members onto assignments. Non-admin users see read-only schedules.
+- **Lockup handling:** Lockup assignments are read across rows 1-24 and remain aligned with monthly schedule data.
+- **Master roster:** admins add, edit, and remove roster members. Master-roster names and emails synchronize sign-in, My Shifts, and schedule assignment lookups.
+- **Announcements and roles:** admins create, pin, and delete announcements and edit role summaries and checklists.
+- **Team roster search:** signed-in users can search the roster by name, status, email, or role.
+- **Loading protection:** a full-page overlay blocks interactions while schedules load or while release, claim, save, and roster operations run.
+- **Issue reports:** signed-in users submit text issues or one PNG, JPEG, GIF, WebP, or PDF attachment up to 10 MB. Attachments go to Google Drive and reports create a GitHub issue labeled `user-reported`.
+
+## App-Data Tabs
+
+On first load, the script creates these tabs if missing:
+
+- `OpenShifts` — released/claimed shift records and audit fields
+- `Announcements` — announcement title, body, pin state, author, and timestamp
+- `Roles` — role title, summary, and checklist
+- `Members` — optional email-to-name mappings used for sign-in and My Shifts
 
 ## Validation Checklist
-- **Identity & Admin Guard:** Sign in as a non-admin and verify announcement/role edit controls are hidden (and server calls reject non-admins).
-- **Single-Shift Release & Claim:** In **My Shifts**, click **Release Shift** on one shift and verify only that shift appears in **Open Shifts**; claim it with another account and verify both `OpenShifts` and the target schedule Sheet update atomically.
-- **Calendar Links:** Click **+ Add to Calendar** on a shift card and verify a prefilled all-day Google Calendar event opens.
-- **Keyboard & Screen Reader Navigation:** Tab through navigation buttons, status banner (`role="status"`), and roster filter input to confirm visible focus outlines.
-- **Report Issue (GitHub):**
-  - Confirm **Report Issue** is hidden when signed out.
-  - Submit a text-only issue and verify it opens in GitHub with the `user-reported` label and reporter metadata.
-  - Submit an issue with a single screenshot/PDF (≤ 10 MB) and verify it uploads to **`NSBC Safety Issue Screenshots`** in Google Drive and links cleanly in the GitHub issue body.
-  - Try selecting a file > 10 MB or an unsupported type and verify it is rejected before upload.
-  - Verify an invalid/missing `GITHUB_TOKEN` surfaces a clear error inside the modal without clearing your message.
+
+- **OTP Sign-In:** Confirm a roster email receives a six-digit code, unknown emails receive only the generic response, and invalid or expired codes are rejected.
+- **Session & Admin Guard:** Confirm non-admin controls are hidden and server calls reject non-admin edits. Confirm admins are authorized through `ADMIN_EMAILS`.
+- **Single-Shift Release & Claim:** Release one My Shift and verify only that shift appears in Open Shifts. Claim it from another account and verify `OpenShifts` and the schedule Sheet update together.
+- **Calendar Links:** Verify `+ Add to Calendar` opens a prefilled all-day Google Calendar event.
+- **Loading Protection:** Verify the loading overlay appears during fetches and updates and that controls remain unavailable until operations finish.
+- **Lockup Bounds:** Verify Lockup reads and edits only rows 1-24 and month assignments remain aligned.
+- **Keyboard & Screen Reader:** Tab through navigation, status banners, OTP forms, and roster filters and confirm visible focus indicators.
+- **Report Issue:** Confirm Report Issue is hidden while signed out. Submit text and an attachment, verify the Drive upload and GitHub issue metadata, and test the 10 MB and unsupported-file guards.
