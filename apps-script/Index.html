@@ -1367,6 +1367,31 @@
         });
     }
 
+    function renderRoster() {
+      const container = document.getElementById('roster');
+      container.innerHTML = '';
+      const members = (state.rosters && state.rosters[activeTab]) || [];
+
+      members.forEach(function (member) {
+        const chip = document.createElement('div');
+        chip.className = 'chip' + (selectedMember && selectedMember.name === member.name ? ' selected' : '');
+        chip.textContent = member.name;
+        chip.draggable = true;
+
+        chip.addEventListener('dragstart', function (e) {
+          selectedMember = member;
+          e.dataTransfer.setData('text/plain', JSON.stringify(member));
+        });
+
+        chip.addEventListener('click', function () {
+          selectedMember = selectedMember && selectedMember.name === member.name ? null : member;
+          renderRoster();
+        });
+
+        container.appendChild(chip);
+      });
+    }
+
     function renderShifts() {
       const isAdmin = isAdminRole();
       document.getElementById('shifts-title').textContent = TAB_LABELS[activeTab];
