@@ -4,7 +4,7 @@ NSBC-SAFE manages and announces the NSBC Safety Team schedule. It reads parking-
 
 - **Thursday–Sunday:** uses the upcoming Sunday, or today on Sunday.
 - **Monday–Wednesday:** uses the upcoming Wednesday, or today on Wednesday.
-- **Automated runs:** GitHub Actions sends notifications at **8:07 AM Central Time** on Sundays and Wednesdays.
+- **Automated runs:** GitHub Actions sends notifications at **6:07 AM Central Time** on Sundays and Wednesdays.
 - All notifier date calculations use **Central Time** (`America/Chicago`).
 
 ## Features
